@@ -8,7 +8,7 @@ const quieto = matchMedia('(prefers-reduced-motion: reduce)');
 const nav = $('#nav'), menu = $('.menu');
 const cerrarMenu = v => { nav.classList.toggle('abierto', v); menu.setAttribute('aria-expanded', v); };
 menu.onclick = () => cerrarMenu(!nav.classList.contains('abierto'));
-nav.onclick = () => cerrarMenu(false);
+nav.onclick = e => { if (e.target.closest('a,button')) cerrarMenu(false); };
 
 // Fiestas: Navidad hasta el 25/12, Año Nuevo hasta el 1/1, y vuelven el 15/11
 (() => {
@@ -20,7 +20,7 @@ nav.onclick = () => cerrarMenu(false);
 // Pedido
 const dlg = $('#pedido'), msj = $('#msj'), aviso = $('#copiado');
 function pedir(que) {
-  msj.value = que ? `¡Hola Aromagicare! Quiero consultar por ${que}. ${que.includes('$') ? '¿Tienen disponible?' : '¿Me pasan precio y disponibilidad?'}` : '¡Hola Aromagicare! Quiero hacer un pedido. ¿Me pasan precios y disponibilidad?';
+  msj.value = que ? `¡Hola Aromagicare! Quiero consultar por ${que}. ${que.includes('retiro') ? '¿Qué día y horario puedo pasar?' : que.includes('$') ? '¿Tienen disponible?' : '¿Me pasan precio y disponibilidad?'}` : '¡Hola Aromagicare! Quiero hacer un pedido. ¿Me pasan precios y disponibilidad?';
   aviso.textContent = ''; dlg.showModal();
 }
 $$('[data-pedido]').forEach(b => b.onclick = () => pedir(b.dataset.pedido));
@@ -32,8 +32,6 @@ function enviar(e) {
 }
 $('#wsp').href = `https://wa.me/${TELEFONO}`; $('#ig').href = INSTAGRAM;
 $('#wsp').onclick = $('#ig').onclick = enviar;
-$('.cerrar').onclick = () => dlg.close();
-dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
 
 // Aromas
 const tiras = $$('.tira');
@@ -60,9 +58,9 @@ $$('.opcion').forEach(b => b.onclick = () => {
 });
 $('.opcion[data-vela=concha]').click();
 $('#pedirbox').onclick = () => {
-  const l = lugares.filter(Boolean).map(v => v.nombre);
+  const l = lugares.filter(Boolean);
   if (l.length < 3) { estado.textContent = `Elegí ${3 - l.length === 1 ? 'una vela más' : `${3 - l.length} velas`} para completar el box.`; return; }
-  pedir(`un box con ${l[0]}, ${l[1]} y ${l[2]}`);
+  agregar('mio:' + l.map(v => v.n).sort().join('+'));
 };
 
 // Las cajas se abren al llegar; tocándolas se vuelven a abrir
