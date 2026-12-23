@@ -1,6 +1,7 @@
 // Tienda: catálogo, filtros, fichas, buscador, carrito y test de aroma. Los productos salen de armar_html.py
 const PRODUCTOS = JSON.parse($('#datos').textContent), porId = Object.fromEntries(PRODUCTOS.map(p => [p.id, p]));
-const AROMAS = { verbena: 'Verbena', cereza: 'Cereza', sandia: 'Sandía y frutilla', maderas: 'Maderas', orquideas: 'Orquídeas' };
+const MOD = JSON.parse($('#datosmod').textContent);
+const AROMAS = { ...Object.fromEntries(Object.entries(MOD.aromas).map(([k, a]) => [k, a.n])), verbena: 'Verbena', cereza: 'Cereza', sandia: 'Sandía y frutilla', maderas: 'Maderas', orquideas: 'Orquídeas' };
 const plata = n => '$ ' + n.toLocaleString('es-AR');
 const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) : l[0] || '';
@@ -36,7 +37,7 @@ let tipo = 'velas';
 function filtrar() {
   const [min, max] = (sel.precio.value || '0-').split('-').map(Number), hayPrecio = !!sel.precio.value;
   let l = PRODUCTOS.filter(p => disponible(p) && $(`[data-id="${p.id}"]`, grilla)
-    && (tipo === 'todo' || (tipo === 'velas' ? p.tipo !== 'box' : p.tipo === tipo))
+    && (tipo === 'todo' || (tipo === 'velas' ? /escultural|frasco/.test(p.tipo) : p.tipo === tipo))
     && (!sel.aroma.value || p.aromas.includes(sel.aroma.value))
     && (!hayPrecio || (p.precio && p.precio >= min && (!max || p.precio <= max))));
   const o = sel.orden.value, sin = o === 'mayor' ? -1 : Infinity;
@@ -58,13 +59,12 @@ filtrar();
 
 // Carrito: se guarda en este navegador
 const CLAVE = 'aromagicare-carrito', dcar = $('#carrito');
-const MOD = JSON.parse($('#datosmod').textContent);
 const dibujo = (m, c) => 'data:image/svg+xml,' + encodeURIComponent(MOD.modelos[m].svg.replaceAll('#COLOR#', MOD.colores[c].h));
 const tarjetaSvg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84"><rect x="4" y="18" width="76" height="48" rx="8" fill="#6b1226"/><path d="M58 18v48" stroke="#e2a46e" stroke-width="5"/><path d="M58 40c-14-14-22 2 0 0 22 2 14-14 0 0" fill="none" stroke="#e2a46e" stroke-width="3"/></svg>');
 const datosDe = id => {
   if (porId[id]) return porId[id];
-  const [t, a, b] = id.split(':');
-  if (t === 'ped') return Object.hasOwn(MOD.modelos, a) && Object.hasOwn(MOD.colores, b) ? { id, n: `Vela ${MOD.modelos[a].n}, a pedido`, detalle: 'Color ' + MOD.colores[b].n.toLowerCase(), precio: null, img: dibujo(a, b), w: 160, h: 240, tipo: 'otro' } : null;
+  const [t, a, b, ar] = id.split(':');
+  if (t === 'ped') return Object.hasOwn(MOD.modelos, a) && Object.hasOwn(MOD.colores, b) && (!ar || Object.hasOwn(AROMAS, ar)) ? { id, n: `Vela ${MOD.modelos[a].n}, a pedido`, detalle: 'Color ' + MOD.colores[b].n.toLowerCase() + (ar ? ', aroma ' + AROMAS[ar] : ''), precio: null, img: dibujo(a, b), w: 160, h: 240, tipo: 'otro' } : null;
   if (t === 'gift') return +a >= 5000 && +a <= 500000 && Number.isInteger(+a) ? { id, n: 'Tarjeta de regalo', precio: +a, img: tarjetaSvg, w: 84, h: 84, tipo: 'otro' } : null;
   if (t === 'sus') return a === 'sorpresa' || Object.hasOwn(AROMAS, a) ? { id, n: 'Suscripción mensual', detalle: a === 'sorpresa' ? 'Aroma sorpresa' : 'Aroma ' + AROMAS[a], precio: null, img: 'img/cereza.webp', w: 710, h: 847, tipo: 'otro' } : null;
   if (!id.startsWith('mio:')) return null;
@@ -73,7 +73,7 @@ const datosDe = id => {
 };
 let carro = [];
 try { carro = JSON.parse(localStorage.getItem(CLAVE) || '[]').filter(x => typeof x.id === 'string' && datosDe(x.id) && disponible(datosDe(x.id)) && x.c > 0).map(x => ({ id: x.id, c: Math.min(99, Math.floor(x.c)) })); } catch { carro = []; }
-const nombre = p => (p.tipo === 'box' || p.tipo === 'otro' || /^(Frasco|Cuenco)/.test(p.n) ? '' : 'Vela ') + p.n + (p.detalle ? ` (${p.detalle})` : '');
+const nombre = p => (p.tipo === 'box' || p.tipo === 'otro' || /^(Frasco|Cuenco|Colección)/.test(p.n) ? '' : 'Vela ') + p.n + (p.detalle ? ` (${p.detalle})` : '');
 function mensaje() {
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
   const envio = $('[name=entrega]:checked').value === 'envio', loc = $('#localidad').value.trim(), nota = $('#nota').value.trim();
@@ -109,15 +109,15 @@ function ver(id) {
   const otros = PRODUCTOS.filter(q => q !== p && disponible(q) && q.tipo === p.tipo && $(`[data-id="${q.id}"]`, grilla)).sort((a, b) => b.aromas.filter(x => p.aromas.includes(x)).length - a.aromas.filter(x => p.aromas.includes(x)).length).slice(0, 3);
   $('#fcont').innerHTML = `<figure class="${p.foto ? 'llena' : ''}" style="background:var(--${p.f || 'crema'})"><img src="${p.img}" width="${p.w}" height="${p.h}" alt="${p.alt}"></figure><div class="fdat"><h2 id="tf">${p.n}</h2><p class="fprecio">${p.precio ? plata(p.precio) : 'Precio a consultar'}</p><p>${p.d}</p>${p.aromas.length ? `<p><strong>Aroma:</strong> ${lista(p.aromas.map(a => AROMAS[a]))}</p>` : ''}
   <div class="comprar"><div class="cant"><button type="button" data-q="-1" aria-label="Quitar uno">−</button><span id="fq" aria-live="polite">1</span><button type="button" data-q="1" aria-label="Sumar uno">+</button></div><button type="button" class="boton" id="fadd">Agregar al carrito</button></div>
-  ${p.inc.length ? `<details open><summary>Qué incluye</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Cómo cuidar la vela</summary><p>Cortá el pabilo a unos 5 mm antes de cada encendido. La primera vez, esperá a que se derrita toda la superficie antes de apagarla.</p></details><details><summary>Entrega y pago</summary><p>Pagás por transferencia: te pasamos los datos bancarios por WhatsApp. Enviamos a todo el país, con el costo aparte. También podés retirar en Duarte Quirós 609, Córdoba, coordinando antes.</p></details>
+  ${p.inc.length ? `<details open><summary>${p.tipo === 'coleccion' ? 'Qué se ve en la imagen' : 'Qué incluye'}</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Cómo cuidar la vela</summary><p>Cortá el pabilo a unos 5 mm antes de cada encendido. La primera vez, esperá a que se derrita toda la superficie antes de apagarla.</p></details><details><summary>Entrega y pago</summary><p>Pagás por transferencia: te pasamos los datos bancarios por WhatsApp. Enviamos a todo el país, con el costo aparte. También podés retirar en Duarte Quirós 609, Córdoba, coordinando antes.</p></details>
   <h3>También te puede gustar</h3><div class="filas">${otros.map(fila).join('')}</div></div>`;
   let q = 1; $$('[data-q]', dficha).forEach(b => b.onclick = () => { q = Math.max(1, Math.min(99, q + +b.dataset.q)); $('#fq').textContent = q; });
   $('#fadd').onclick = () => agregar(id, q); abrirDlg(dficha); dficha.scrollTop = 0; $('#fcont').scrollTop = 0;
 }
 
 // Buscador
-const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Velas a pedido', '#apedido', 'pedido personalizada color columna ondas espiral trenzada corazones esfera arbol nube candelabro'], ['Tarjeta de regalo', '#tarjeta', 'gift card regalo monto'], ['Suscripción mensual', '#suscripcion', 'suscripcion mes club'], ['Dejar una reseña', '#resenas', 'opinion resena comentario'], ['Todos los aromas', '#aromas', 'aroma perfume verbena cereza sandia maderas orquideas']];
-const indice = PRODUCTOS.map(p => [p, llano([p.n, p.tipo === 'box' ? 'box regalo caja' : 'vela ' + (p.tipo === 'frasco' ? 'frasco vaso vidrio' : 'escultural'), p.d, ...p.inc, ...p.aromas.map(a => AROMAS[a])].join(' '))]);
+const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Velas a pedido', '#apedido', 'pedido personalizada color columna ondas espiral trenzada corazones esfera arbol nube candelabro'], ['Tarjeta de regalo', '#tarjeta', 'gift card regalo monto'], ['Suscripción mensual', '#suscripcion', 'suscripcion mes club'], ['Dejar una reseña', '#resenas', 'opinion resena comentario'], ['Guía de aromas', '#guia', 'aroma perfume ' + Object.values(MOD.aromas).map(a => a.n + ' ' + a.s).join(' ')], ['Aromas en catálogo', '#aromas', 'aroma perfume verbena cereza sandia maderas orquideas']];
+const indice = PRODUCTOS.map(p => [p, llano([p.n, p.tipo === 'coleccion' ? 'coleccion conjunto vela a pedido' : p.tipo === 'box' ? 'box regalo caja' : 'vela ' + (p.tipo === 'frasco' ? 'frasco vaso vidrio' : 'escultural'), p.d, ...p.inc, ...p.aromas.map(a => AROMAS[a])].join(' '))]);
 function buscar() {
   const t = llano(qb.value).trim().split(/\s+/).filter(Boolean).map(x => x.length > 4 ? x.replace(/s$/, '') : x);
   if (!t.length) { $('#res').innerHTML = '<p>Probá con «verbena», «box» o «pino».</p>'; return; }
@@ -131,28 +131,29 @@ $('#res').addEventListener('click', e => { if (e.target.closest('a')) dbus.close
 // Test de aroma
 const PREG = [
   ['¿Qué estás buscando?', [['Una vela para mí', 'vela'], ['Un regalo', 'regalo'], ['Un box completo', 'box']]],
-  ['¿Dónde la vas a encender?', [['Cocina o escritorio', 'verbena'], ['Living', 'maderas'], ['Dormitorio', 'orquideas'], ['Mesa con amigos', 'sandia']]],
-  ['¿Qué olor te atrae más?', [['Hojas y cítricos', 'verbena'], ['Fruta dulce', 'cereza'], ['Fruta fresca', 'sandia'], ['Flores', 'orquideas'], ['Madera', 'maderas']]],
-  ['¿Para qué momento?', [['Arrancar el día', 'verbena'], ['La merienda', 'cereza'], ['Una noche fría', 'maderas'], ['Irme a dormir', 'orquideas'], ['Una tarde de verano', 'sandia']]]];
-const POR = { verbena: 'Cítrico y herbal, con un fondo de hojas frescas.', cereza: 'Frutal y dulce, para ambientes cálidos.', sandia: 'Fresco y dulce, a fruta de verano.', maderas: 'Cálido y seco, para bajar el ritmo.', orquideas: 'Floral, para el dormitorio o para regalar.' };
+  ['¿Cómo querés sentirte?', [['En calma', 'lavanda+orquideas+te'], ['Con abrigo de hogar', 'vainilla+canela+ambar'], ['Con energía', 'bergamota+verbena+higo'], ['En foco', 'sandalo+eucalipto+cedro'], ['En clima romántico', 'rosa+azahar+ambar']]],
+  ['¿Dónde la vas a encender?', [['Dormitorio', 'lavanda+orquideas+rosa'], ['Living', 'higo+maderas+cedro+vainilla'], ['Baño', 'eucalipto+te+azahar'], ['Escritorio', 'verbena+sandalo+bergamota'], ['Mesa con amigos', 'sandia+canela+ambar+cereza']]],
+  ['¿Qué olor te atrae más?', [['Hojas y cítricos', 'verbena+bergamota+eucalipto'], ['Frutas', 'cereza+sandia+higo'], ['Flores', 'orquideas+rosa+azahar+lavanda'], ['Maderas', 'maderas+cedro+sandalo'], ['Dulce y especias', 'vainilla+canela+ambar'], ['Limpio y suave', 'te+lavanda']]]];
+const POR = { ...Object.fromEntries(Object.entries(MOD.aromas).map(([k, a]) => [k, a.s + '. ' + a.d])), verbena: 'Cítrico y herbal, con un fondo de hojas frescas.', cereza: 'Frutal y dulce, para ambientes cálidos.', sandia: 'Fresco y dulce, a fruta de verano.', maderas: 'Cálido y seco, para bajar el ritmo.', orquideas: 'Floral, para el dormitorio o para regalar.' };
+const ganador = r => { const p = {}; r.slice(1).forEach((l, k) => l.split('+').forEach((a, n) => p[a] = (p[a] || 0) + (k === 2 ? 2.5 : 1) - n * .01)); return Object.keys(p).sort((x, y) => p[y] - p[x])[0]; }; // el olor preferido pesa más
 const dtest = $('#test'); let resp = [];
 function paso() {
   const i = resp.length, c = $('#tcont');
   if (i < PREG.length) {
     c.innerHTML = `<p class="avance">Pregunta ${i + 1} de ${PREG.length}</p><progress max="${PREG.length}" value="${i}" aria-hidden="true"></progress><h2 id="tt" tabindex="-1">${PREG[i][0]}</h2><div class="resp">${PREG[i][1].map(o => `<button type="button" data-r="${o[1]}">${o[0]}</button>`).join('')}</div>${i ? '<button type="button" class="volver" data-volver>Volver</button>' : ''}`;
   } else {
-    const p = {}; resp.slice(1).forEach((a, k) => p[a] = (p[a] || 0) + (k === 1 ? 2.5 : 1)); // el olor preferido pesa más
-    const a = Object.keys(p).sort((x, y) => p[y] - p[x])[0], quiere = resp[0];
+    const a = ganador(resp), quiere = resp[0];
     let l = PRODUCTOS.filter(x => disponible(x) && x.aromas.includes(a) && $(`[data-id="${x.id}"]`, grilla)); const directo = l.length > 0;
     if (!directo) l = PRODUCTOS.filter(x => disponible(x) && x.tipo === (quiere === 'vela' ? 'escultural' : 'box'));
     l.sort((x, y) => (quiere === 'vela' ? 1 : -1) * ((x.tipo === 'box') - (y.tipo === 'box')));
-    c.innerHTML = `<p class="avance">Tu aroma es</p><h2 id="tt" tabindex="-1">${AROMAS[a]}</h2><p>${POR[a]}</p><p>${directo ? 'Lo encontrás en:' : 'Consultanos en qué velas lo tenemos hoy. Para acompañarlo, te sugerimos:'}</p><div class="filas">${l.slice(0, 3).map(fila).join('')}</div><div class="acciones"><button type="button" class="boton" data-consulta="el aroma ${AROMAS[a]}">Consultar por este aroma</button><button type="button" class="boton linea" data-otra>Empezar de nuevo</button></div>`;
+    c.innerHTML = `<p class="avance">Tu aroma es</p><h2 id="tt" tabindex="-1">${AROMAS[a]}</h2><p>${POR[a]}</p><p>${directo ? 'Lo encontrás en:' : MOD.aromas[a] ? 'Lo hacemos a pedido, en la vela que elijas. También te pueden gustar:' : 'Consultanos en qué velas lo tenemos hoy. También te pueden gustar:'}</p><div class="filas">${l.slice(0, 3).map(fila).join('')}</div><div class="acciones">${MOD.aromas[a] ? `<button type="button" class="boton" data-pedaroma="${a}">Elegir una vela con este aroma</button>` : `<button type="button" class="boton" data-consulta="el aroma ${AROMAS[a]}">Consultar por este aroma</button>`}<button type="button" class="boton linea" data-otra>Empezar de nuevo</button></div>`;
   }
   $('#tt').focus({ preventScroll: true });
 }
 $('#tcont').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.r) { resp.push(b.dataset.r); paso(); } else if ('volver' in b.dataset) { resp.pop(); paso(); } else if ('otra' in b.dataset) { resp = []; paso(); }
+  else if (b.dataset.pedaroma) conAroma(b.dataset.pedaroma);
   else if (b.dataset.consulta) { dtest.close(); pedir(b.dataset.consulta); }
 };
 
@@ -176,11 +177,20 @@ document.addEventListener('click', e => {
   else if (d.abre === 'buscador') { qb.value = ''; buscar(); abrirDlg(dbus); qb.focus(); }
 });
 
+// Guía de aromas: el elegido pasa a las velas a pedido
+const conAroma = a => { $('#parom').value = a; $$('dialog[open]').forEach(d => d.close()); $('#apedido').scrollIntoView(); };
+function guiar(k) {
+  const a = MOD.aromas[k]; $$('[data-guia]').forEach(b => b.setAttribute('aria-pressed', b.dataset.guia === k));
+  $('#guia').style.setProperty('--k', a.k); const f = $('#gf'); f.hidden = k === 'canela' || k === 'te'; if (!f.hidden) f.src = `img/aromas/${k}.webp`; $('#gs').textContent = a.s; $('#gn').textContent = a.n; $('#gd').textContent = a.d; $('#gi').textContent = 'Ideal para: ' + a.i[0].toLowerCase() + a.i.slice(1); $('#gb').onclick = () => conAroma(k);
+}
+$$('[data-guia]').forEach(b => b.onclick = () => guiar(b.dataset.guia)); guiar('lavanda');
+$('#verlam').onclick = () => abrirDlg($('#lamina'));
+
 // Velas a pedido
 const color = () => $('[name=color]:checked').value;
 const pintarMod = () => $$('[data-mod]').forEach(i => i.src = dibujo(i.dataset.mod, color()));
 $$('[name=color]').forEach(r => r.onchange = pintarMod); pintarMod();
-$$('[data-pedir]').forEach(b => b.onclick = () => agregar(`ped:${b.dataset.pedir}:${color()}`));
+$$('[data-pedir]').forEach(b => b.onclick = () => agregar(`ped:${b.dataset.pedir}:${color()}${$('#parom').value ? ':' + $('#parom').value : ''}`));
 
 // Tarjeta de regalo y suscripción
 const monto = () => { const v = $('[name=monto]:checked').value; return v === 'otro' ? +$('#montoo').value : +v; };
