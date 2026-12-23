@@ -1,6 +1,5 @@
-// Aromagicare. Cuando haya número confirmado, ponerlo en TELEFONO (ej. '549351...') y el mensaje llega escrito.
-const TELEFONO = '';
-const QR_WHATSAPP = 'https://wa.me/qr/5TN6JVU4FYFTJ1';
+// Aromagicare
+const TELEFONO = '5493517892061';
 const INSTAGRAM = 'https://ig.me/m/aromagicare.cba';
 const $ = (s, p = document) => p.querySelector(s), $$ = (s, p = document) => [...p.querySelectorAll(s)];
 const quieto = matchMedia('(prefers-reduced-motion: reduce)');
@@ -26,13 +25,12 @@ function pedir(que) {
 }
 $$('[data-pedido]').forEach(b => b.onclick = () => pedir(b.dataset.pedido));
 function enviar(e) {
-  const a = e.currentTarget;
-  if (a.id === 'wsp') a.href = TELEFONO ? `https://wa.me/${TELEFONO}?text=${encodeURIComponent(msj.value)}` : QR_WHATSAPP;
+  if (e.currentTarget.id === 'wsp') { e.currentTarget.href = `https://wa.me/${TELEFONO}?text=${encodeURIComponent(msj.value)}`; return; }
   const ok = () => aviso.textContent = 'Mensaje copiado. Pegalo en el chat.';
   const no = () => { msj.select(); aviso.textContent = 'No pudimos copiarlo. Copialo a mano desde el recuadro.'; };
   navigator.clipboard ? navigator.clipboard.writeText(msj.value).then(ok, no) : no();
 }
-$('#wsp').href = QR_WHATSAPP; $('#ig').href = INSTAGRAM;
+$('#wsp').href = `https://wa.me/${TELEFONO}`; $('#ig').href = INSTAGRAM;
 $('#wsp').onclick = $('#ig').onclick = enviar;
 $('.cerrar').onclick = () => dlg.close();
 dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
