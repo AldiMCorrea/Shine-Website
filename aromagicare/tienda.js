@@ -76,13 +76,16 @@ const datosDe = id => {
 let carro = [];
 try { carro = JSON.parse(localStorage.getItem(CLAVE) || '[]').filter(x => typeof x.id === 'string' && datosDe(x.id) && disponible(datosDe(x.id)) && x.c > 0).map(x => ({ id: x.id, c: Math.min(99, Math.floor(x.c)) })); } catch { carro = []; }
 const nombre = p => (p.tipo === 'box' || p.tipo === 'otro' || /^(Frasco|Cuenco|Colección)/.test(p.n) ? '' : 'Vela ') + p.n + (p.detalle ? ` (${p.detalle})` : '');
+// 15 % en la segunda compra; las tarjetas de regalo no tienen descuento
+const descuento = () => $('#segunda').checked ? Math.round(carro.reduce((s, x) => s + (x.id.startsWith('gift:') ? 0 : (datosDe(x.id).precio || 0) * x.c), 0) * .15) : 0;
 function mensaje() {
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
   const envio = $('[name=entrega]:checked').value === 'envio', loc = $('#localidad').value.trim(), nota = $('#nota').value.trim();
   return ['¡Hola Aromagicare! Quiero hacer este pedido:', '',
     ...carro.map(x => { const p = datosDe(x.id); return `• ${x.c} x ${nombre(p)}: ${p.precio ? plata(p.precio) + (x.c > 1 ? ' c/u' : '') : 'precio a consultar'}`; }), '',
     sub ? `Subtotal estimado: ${plata(sub)}${falta ? ' + lo que está a consultar' : ''}` : '',
-    envio ? `Entrega: envío${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', $('#primera').checked ? 'Es mi primera compra: quiero el descuento de bienvenida.' : '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
+    $('#segunda').checked ? 'Es mi segunda compra.' : '', descuento() ? `Descuento 15 %: − ${plata(descuento())}\nTotal estimado: ${plata(sub - descuento())}` : '',
+    envio ? `Entrega: envío${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
     '¿Me confirman el total y me pasan los datos bancarios?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
 function pintarCarro() {
@@ -90,9 +93,10 @@ function pintarCarro() {
   const n = carro.reduce((s, x) => s + x.c, 0); $('#cuenta').textContent = n; $('.abrecarro').setAttribute('aria-label', `Carrito, ${n} ${n === 1 ? 'producto' : 'productos'}`);
   $('#items').innerHTML = carro.map((x, i) => { const p = datosDe(x.id); return `<li>${foto(p)}<div><strong>${p.n}</strong>${p.detalle ? `<small>${p.detalle}</small>` : ''}<small>${p.precio ? plata(p.precio * x.c) : 'Precio a consultar'}</small><div class="cant"><button type="button" data-i="${i}" data-d="-1" aria-label="Quitar uno de ${p.n}">−</button><span>${x.c}</span><button type="button" data-i="${i}" data-d="1" aria-label="Sumar uno de ${p.n}">+</button><button type="button" class="quitar" data-i="${i}" data-d="0" aria-label="Eliminar ${p.n} del carrito">Eliminar</button></div></div></li>`; }).join('');
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
-  $('#subtotal').textContent = sub ? plata(sub) : 'A consultar'; $('#aclara').textContent = (sub && falta ? 'Falta sumar las piezas con precio a consultar. ' : '') + 'El precio final se confirma por WhatsApp. El envío se cobra aparte.';
+  $('#subtotal').textContent = sub ? plata(sub - descuento()) : 'A consultar'; $('#aclara').textContent = (descuento() ? `Ya tiene restado el 15 % (${plata(descuento())}). ` : '') + (sub && falta ? 'Falta sumar las piezas con precio a consultar. ' : '') + 'El precio final se confirma por WhatsApp. El envío se cobra aparte.';
   $('#lleno').hidden = !n; $('#vacio').hidden = !!n;
 }
+$('#segunda').onchange = pintarCarro;
 function agregar(id, c = 1) { const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
 $('#items').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, d = +b.dataset.d;
@@ -204,7 +208,7 @@ $('#fres').onsubmit = e => {
 // Portada: qué se ve en cada escena del video
 (() => {
   const v = $('#video'), tr = $$('.tramos button'), FIN = 17.4;
-  const E = [[0, 'sandia-frutilla'], [3.5, 'pino'], [8.5, 'concha'], [11.1, 'fiestas-claro'], [13.8, null]]; let hoy = -1;
+  const E = [[0, 'sandia-frutilla'], [3.5, 'pino'], [8.5, 'concha'], [11.1, 'navidad'], [13.8, null]]; let hoy = -1;
   const pinta = () => {
     const t = v.currentTime, k = E.findLastIndex(e => t >= e[0]), fin = E[k + 1]?.[0] ?? FIN;
     tr.forEach((b, i) => b.firstChild.style.transform = `scaleX(${i < k ? 1 : i > k ? 0 : Math.min(1, (t - E[k][0]) / (fin - E[k][0]))})`);
