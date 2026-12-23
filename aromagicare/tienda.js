@@ -8,8 +8,9 @@ const lista = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' y ' + l.at(-1) :
 // Lo de temporada se esconde fuera de fecha
 const disponible = (() => {
   const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate(), fiestas = md <= 101 || md >= 1115;
-  return p => !p.temp || fiestas;
+  return p => !p.oculto && (!p.temp || fiestas);
 })();
+const EXTRA = { suscripcion: 13500, caja: 8000 };
 const foto = p => `<img src="${p.img}" width="${p.w}" height="${p.h}" alt="">`;
 const fila = p => `<button type="button" class="fila" data-ver="${p.id}">${foto(p)}<span><strong>${p.n}</strong><small>${p.precio ? plata(p.precio) : 'Precio a consultar'}</small></span></button>`;
 $$('dialog').forEach(d => { d.addEventListener('click', e => { if (e.target === d || e.target.closest('.cerrar')) d.close(); }); });
@@ -60,6 +61,7 @@ filtrar();
 // Carrito: se guarda en este navegador
 const CLAVE = 'aromagicare-carrito', dcar = $('#carrito');
 const tarjetaSvg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84"><rect x="4" y="18" width="76" height="48" rx="8" fill="#6b1226"/><path d="M58 18v48" stroke="#e2a46e" stroke-width="5"/><path d="M58 40c-14-14-22 2 0 0 22 2 14-14 0 0" fill="none" stroke="#e2a46e" stroke-width="3"/></svg>');
+const limpio = s => s && s.replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); // nombre en la tarjeta de regalo
 const datosDe = id => {
   if (porId[id]) return porId[id];
   const [t, a, b, ar] = id.split(':');
@@ -67,11 +69,11 @@ const datosDe = id => {
     const p = porId[a]; if (p?.tipo !== 'pedido' || (b !== 'foto' && !Object.hasOwn(MOD.colores, b)) || (ar && !Object.hasOwn(AROMAS, ar))) return null;
     return { ...p, id, detalle: [b === 'foto' ? '' : 'color ' + MOD.colores[b].n.toLowerCase(), ar ? 'aroma ' + AROMAS[ar] : ''].filter(Boolean).join(', ') };
   }
-  if (t === 'gift') return +a >= 5000 && +a <= 500000 && Number.isInteger(+a) ? { id, n: 'Tarjeta de regalo', precio: +a, img: tarjetaSvg, w: 84, h: 84, tipo: 'otro' } : null;
-  if (t === 'sus') return a === 'sorpresa' || Object.hasOwn(AROMAS, a) ? { id, n: 'Suscripción mensual', detalle: a === 'sorpresa' ? 'Aroma sorpresa' : 'Aroma ' + AROMAS[a], precio: 13500, img: 'img/suscripcion.webp', w: 784, h: 630, tipo: 'otro' } : null;
+  if (t === 'gift') return +a >= 5000 && +a <= 500000 && Number.isInteger(+a) && b === limpio(b) ? { id, n: 'Tarjeta de regalo', detalle: b ? 'Para ' + b : '', precio: +a, img: tarjetaSvg, w: 84, h: 84, tipo: 'otro' } : null;
+  if (t === 'sus') return a === 'sorpresa' || Object.hasOwn(AROMAS, a) ? { id, n: 'Suscripción mensual', detalle: a === 'sorpresa' ? 'Aroma sorpresa' : 'Aroma ' + AROMAS[a], precio: EXTRA.suscripcion, img: 'img/suscripcion.webp', w: 784, h: 630, tipo: 'otro' } : null;
   if (!id.startsWith('mio:')) return null;
-  const v = id.slice(4).split('+').map(x => porId[x]); if (v.length !== 3 || v.some(x => !x)) return null;
-  return { id, n: 'Box a elección', detalle: lista(v.map(x => x.n)), precio: Math.round((v.reduce((s, x) => s + x.precio, 0) + 8000) * .9 / 500) * 500, img: v[0].img, w: v[0].w, h: v[0].h, tipo: 'box' };
+  const v = id.slice(4).split('+').map(x => porId[x]); if (v.length < 2 || v.length > 12 || v.some(x => !x || !/escultural|frasco|pedido/.test(x.tipo))) return null;
+  return { id, n: 'Box a elección', detalle: lista(v.map(x => x.n)), precio: Math.round((v.reduce((s, x) => s + x.precio, 0) + EXTRA.caja) * .9 / 500) * 500, img: v[0].img, w: v[0].w, h: v[0].h, tipo: 'box' };
 };
 let carro = [];
 try { carro = JSON.parse(localStorage.getItem(CLAVE) || '[]').filter(x => typeof x.id === 'string' && datosDe(x.id) && disponible(datosDe(x.id)) && x.c > 0).map(x => ({ id: x.id, c: Math.min(99, Math.floor(x.c)) })); } catch { carro = []; }
@@ -94,10 +96,11 @@ function pintarCarro() {
   $('#items').innerHTML = carro.map((x, i) => { const p = datosDe(x.id); return `<li>${foto(p)}<div><strong>${p.n}</strong>${p.detalle ? `<small>${p.detalle}</small>` : ''}<small>${p.precio ? plata(p.precio * x.c) : 'Precio a consultar'}</small><div class="cant"><button type="button" data-i="${i}" data-d="-1" aria-label="Quitar uno de ${p.n}">−</button><span>${x.c}</span><button type="button" data-i="${i}" data-d="1" aria-label="Sumar uno de ${p.n}">+</button><button type="button" class="quitar" data-i="${i}" data-d="0" aria-label="Eliminar ${p.n} del carrito">Eliminar</button></div></div></li>`; }).join('');
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
   $('#subtotal').textContent = sub ? plata(sub - descuento()) : 'A consultar'; $('#aclara').textContent = (descuento() ? `Ya tiene restado el 15 % (${plata(descuento())}). ` : '') + (sub && falta ? 'Falta sumar las piezas con precio a consultar. ' : '') + 'El precio final se confirma por WhatsApp. El envío se cobra aparte.';
-  $('#lleno').hidden = !n; $('#vacio').hidden = !!n;
+  $('#lleno').hidden = !n; $('#vacio').hidden = !!n; $('#listo').hidden = true;
 }
 $('#segunda').onchange = pintarCarro;
-function agregar(id, c = 1) { const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
+const agotado = id => id.startsWith('mio:') ? id.slice(4).split('+').some(x => porId[x]?.agotado) : !!porId[id.startsWith('ped:') ? id.split(':')[1] : id]?.agotado;
+function agregar(id, c = 1) { if (agotado(id)) return; const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
 $('#items').onclick = e => {
   const b = e.target.closest('[data-i]'); if (!b) return; const i = +b.dataset.i, d = +b.dataset.d;
   d ? carro[i].c = Math.min(99, carro[i].c + d) : carro[i].c = 0; if (carro[i].c < 1) carro.splice(i, 1); pintarCarro();
@@ -105,7 +108,42 @@ $('#items').onclick = e => {
 };
 $('.abrecarro').onclick = () => { pintarCarro(); abrirDlg(dcar); };
 $$('[name=entrega]').forEach(r => r.onchange = () => $('#donde').hidden = $('[name=entrega]:checked').value !== 'envio');
-$('#finalizar').onclick = e => { e.currentTarget.href = `https://wa.me/${TELEFONO}?text=${encodeURIComponent(mensaje())}`; };
+// Cada pedido lleva su número (AR-XXXXX). Con el panel conectado también se guarda ahí; si algo falla, igual sale por WhatsApp
+const api = (ruta, op = {}) => fetch(`${SB}/rest/v1/${ruta}`, { ...op, headers: { apikey: SBKEY, 'Content-Type': 'application/json' } });
+let ultimo = {};
+$('#finalizar').onclick = e => {
+  $('#cerror').textContent = '';
+  const cliente = $('#cnombre').value.trim(), whatsapp = $('#cwsp').value.trim(), num = whatsapp.replace(/\D/g, '');
+  const falta = cliente.length < 2 ? ['#cnombre', 'Escribí tu nombre.'] : num.length < 8 || num.length > 15 ? ['#cwsp', 'Escribí tu WhatsApp con código de área.'] : null;
+  if (falta) { e.preventDefault(); $('#cerror').textContent = falta[1]; $(falta[0]).focus(); return; }
+  const entrega = $('[name=entrega]:checked').value;
+  const p = { cliente, whatsapp, entrega, localidad: entrega === 'envio' ? $('#localidad').value : '', regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
+  const firma = JSON.stringify(p);
+  if (ultimo.firma !== firma) { // el mismo pedido enviado dos veces conserva su número
+    const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    ultimo = { firma, codigo: 'AR-' + Array.from(crypto.getRandomValues(new Uint8Array(5)), n => AZ[n % 32]).join('') };
+  }
+  const este = ultimo;
+  if (SB && !este.guardado) { este.guardado = true; api('rpc/crear_pedido', { method: 'POST', keepalive: true, body: JSON.stringify({ p: { ...p, codigo: este.codigo } }) }).then(r => { if (!r.ok) este.guardado = false; }).catch(() => { este.guardado = false; }); }
+  const url = `https://wa.me/${TELEFONO}?text=${encodeURIComponent(`Pedido ${este.codigo}\nNombre: ${cliente}\nWhatsApp: ${whatsapp}\n\n${mensaje()}`)}`;
+  e.currentTarget.href = $('#otravez').href = url; $('#nped').textContent = este.codigo; $('#copnum').textContent = 'Copiar';
+  setTimeout(() => { $('#lleno').hidden = true; $('#listo').hidden = false; dcar.scrollTop = 0; $('#listo h3').focus(); });
+};
+$('#copnum').onclick = () => navigator.clipboard?.writeText($('#nped').textContent).then(() => $('#copnum').textContent = 'Copiado', () => {});
+$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda'].forEach(x => $(x).checked = false); $('#nota').value = ''; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
+// Precios y stock del panel: pisan los que vienen escritos en la página
+if (SB) api('productos?select=id,precio,estado').then(r => r.ok ? r.json() : []).then(l => {
+  l.forEach(({ id, precio, estado }) => {
+    if (id in EXTRA) { EXTRA[id] = precio; return; }
+    const p = porId[id]; if (!p) return;
+    p.precio = precio; p.agotado = estado === 'agotado'; p.oculto = estado === 'oculto';
+    $$(`.pieza[data-id="${id}"] .ver`).forEach(b => { b.textContent = plata(precio); b.setAttribute('aria-label', `Ver ${p.n}, ${plata(precio)}`); });
+    $$(`[data-agregar="${id}"]`).forEach(b => { const bx = b.closest('.bx'); if (bx) { $('.precio', bx).textContent = plata(precio); bx.hidden = p.oculto; } b.closest('.pieza')?.classList.toggle('sinstock', p.agotado); if (p.agotado) { b.disabled = true; b.textContent = 'Agotado'; } });
+    $$(`.opcion[data-vela="${id}"]`).forEach(b => { b.disabled = p.agotado || p.oculto; $('small', b).textContent = plata(precio); });
+  });
+  $('.psus').textContent = plata(EXTRA.suscripcion) + ' por mes';
+  carro = carro.filter(x => !agotado(x.id) && !porId[x.id]?.oculto); filtrar(); pintarCarro(); acomodar();
+}).catch(() => {});
 pintarCarro();
 
 // Ficha de producto
@@ -115,7 +153,7 @@ function ver(id) {
   const otros = PRODUCTOS.filter(q => q !== p && disponible(q) && q.tipo === p.tipo && $(`[data-id="${q.id}"]`, grilla)).sort((a, b) => b.aromas.filter(x => p.aromas.includes(x)).length - a.aromas.filter(x => p.aromas.includes(x)).length).slice(0, 3);
   $('#fcont').innerHTML = `<figure class="${p.foto ? 'llena' : ''}" style="background:var(--${p.f || 'crema'})"><img src="${p.img}" width="${p.w}" height="${p.h}" alt="${p.alt}"></figure><div class="fdat"><h2 id="tf">${p.n}</h2><p class="fprecio">${p.precio ? plata(p.precio) : 'Precio a consultar'}</p><p>${p.d}</p>${p.aromas.length ? `<p><strong>Aroma:</strong> ${lista(p.aromas.map(a => AROMAS[a]))}</p>` : ''}
   ${p.tipo === 'pedido' ? `<fieldset class="colores"><legend>Color</legend><label style="--k:conic-gradient(#f0e4cd,#cfa79b,#7d1a33,#9fae8c,#f0e4cd)"><input type="radio" name="fcolor" value="foto" checked><span></span>Como en la foto</label>${Object.entries(MOD.colores).map(([k, c]) => `<label style="--k:${c.h}"><input type="radio" name="fcolor" value="${k}"><span></span>${c.n}</label>`).join('')}</fieldset><label class="campo">Aroma<select id="farom"><option value="">Lo decido después</option>${Object.entries(AROMAS).map(([k, n]) => `<option value="${k}"${k === aromaPed ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
-  <div class="comprar"><div class="cant"><button type="button" data-q="-1" aria-label="Quitar uno">−</button><span id="fq" aria-live="polite">1</span><button type="button" data-q="1" aria-label="Sumar uno">+</button></div><button type="button" class="boton" id="fadd">Agregar al carrito</button></div>
+  <div class="comprar"><div class="cant"><button type="button" data-q="-1" aria-label="Quitar uno">−</button><span id="fq" aria-live="polite">1</span><button type="button" data-q="1" aria-label="Sumar uno">+</button></div><button type="button" class="boton" id="fadd"${p.agotado ? ' disabled' : ''}>${p.agotado ? 'Agotado' : 'Agregar al carrito'}</button></div>
   ${p.inc.length ? `<details open><summary>${p.tipo === 'coleccion' ? 'Qué se ve en la imagen' : 'Qué incluye'}</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Cómo cuidar la vela</summary><p>Cortá el pabilo a unos 5 mm antes de cada encendido. La primera vez, esperá a que se derrita toda la superficie antes de apagarla.</p></details><details><summary>Entrega y pago</summary><p>Pagás por transferencia: te pasamos los datos bancarios por WhatsApp. Enviamos a todo el país, con el costo aparte. También podés retirar en Duarte Quirós 609, Córdoba, coordinando antes.</p></details>
   <h3>También te puede gustar</h3><div class="filas">${otros.map(fila).join('')}</div></div>`;
   let q = 1; $$('[data-q]', dficha).forEach(b => b.onclick = () => { q = Math.max(1, Math.min(99, q + +b.dataset.q)); $('#fq').textContent = q; });
@@ -194,9 +232,9 @@ $('#verlam').onclick = () => abrirDlg($('#lamina'));
 
 // Tarjeta de regalo y suscripción
 const monto = () => { const v = $('[name=monto]:checked').value; return v === 'otro' ? +$('#montoo').value : +v; };
-const pintarMonto = () => { $('#otrom').hidden = $('[name=monto]:checked').value !== 'otro'; $('#montov').textContent = monto() ? plata(monto()) : '$ …'; $('#errm').textContent = ''; };
-$$('[name=monto]').forEach(r => r.onchange = pintarMonto); $('#montoo').oninput = pintarMonto; pintarMonto();
-$('#addgift').onclick = () => { const id = 'gift:' + monto(); if (datosDe(id)) agregar(id); else { $('#errm').textContent = 'Poné un monto entero entre $ 5.000 y $ 500.000.'; $('#montoo').focus(); } };
+const pintarMonto = () => { $('#otrom').hidden = $('[name=monto]:checked').value !== 'otro'; $('#montov').textContent = monto() ? plata(monto()) : '$ …'; const g = limpio($('#gpara').value); $('#paraquien').textContent = 'Para ' + (g || 'vos'); $('#errm').textContent = ''; };
+$$('[name=monto]').forEach(r => r.onchange = pintarMonto); $('#montoo').oninput = $('#gpara').oninput = pintarMonto; pintarMonto();
+$('#addgift').onclick = () => { const g = limpio($('#gpara').value), id = `gift:${monto()}${g ? ':' + g : ''}`; if (datosDe(id)) agregar(id); else { $('#errm').textContent = 'Poné un monto entero entre $ 5.000 y $ 500.000.'; $('#montoo').focus(); } };
 $('#addsus').onclick = () => agregar('sus:' + $('#sarom').value);
 
 // Reseñas: llegan por WhatsApp y se publican a mano en resenas.json
@@ -208,7 +246,7 @@ $('#fres').onsubmit = e => {
 // Portada: qué se ve en cada escena del video
 (() => {
   const v = $('#video'), tr = $$('.tramos button'), FIN = 17.4;
-  const E = [[0, 'sandia-frutilla'], [3.5, 'pino'], [8.5, 'concha'], [11.1, 'navidad'], [13.8, null]]; let hoy = -1;
+  const E = [[0, 'mesa-bordo'], [3.9, 'velo'], [7.3, 'venus'], [10.5, 'esfera'], [13.5, null]]; let hoy = -1;
   const pinta = () => {
     const t = v.currentTime, k = E.findLastIndex(e => t >= e[0]), fin = E[k + 1]?.[0] ?? FIN;
     tr.forEach((b, i) => b.firstChild.style.transform = `scaleX(${i < k ? 1 : i > k ? 0 : Math.min(1, (t - E[k][0]) / (fin - E[k][0]))})`);
@@ -227,3 +265,5 @@ $('#arrep').onclick = () => { pedir(''); msj.value = '¡Hola Aromagicare! Quiero
 // Volver arriba
 const arriba = $('#arriba'); arriba.onclick = () => { scrollTo({ top: 0 }); $('.cab .logo').focus({ preventScroll: true }); };
 addEventListener('scroll', () => arriba.classList.toggle('on', scrollY > innerHeight * 1.2), { passive: true });
+
+$('.opcion[data-vela=velo]').click();

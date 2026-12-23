@@ -32,29 +32,34 @@ function enviar(e) {
 $('#wsp').href = `https://wa.me/${TELEFONO}`; $('#ig').href = INSTAGRAM;
 $('#wsp').onclick = $('#ig').onclick = enviar;
 
-// Armá tu box
-const lugares = [null, null, null], velas = $('#micaja .velas'), estado = $('#estado');
-const X = [28.5, 50, 71.5];
+// Armá tu box: de 2 a 12 velas, acomodadas en filas
+const MINBOX = 2, MAXBOX = 12, velas = $('#micaja .velas'), estado = $('#estado'); let elegidas = [];
 $('#micaja').classList.add('abierta');
+function acomodar() {
+  const n = elegidas.length, filas = n <= 4 ? 1 : n <= 8 ? 2 : 3, porFila = Math.ceil(n / filas);
+  // las más bajas adelante, las altas atrás
+  [...elegidas].sort((a, b) => a.h / a.w - b.h / b.w).forEach((v, i) => {
+    const f = Math.floor(i / porFila), enFila = Math.min(porFila, n - f * porFila), paso = 62 / Math.max(3, enFila), topeAncho = Math.min(20.5, paso * 1.12);
+    const alto = Math.min(filas === 1 ? 43 : 34, topeAncho * v.h / v.w / .98), ancho = alto * .98 * v.w / v.h, x = 50 + (i % porFila - (enFila - 1) / 2) * paso + (f % 2 && enFila === porFila ? paso * .16 : 0);
+    v.el.style.cssText = `height:${alto}%;left:${x - ancho / 2}%;bottom:${(filas > 1 ? 38 : 34) + f * 12}%;z-index:${3 - f}`;
+  });
+  const p = datosDe('mio:' + elegidas.map(v => v.n).join('+')), nombres = lista(elegidas.map(v => v.nombre));
+  estado.textContent = !n ? 'Todavía no elegiste ninguna vela.' : n < MINBOX ? `Elegiste ${nombres}. Sumá al menos una más.` : `Elegiste ${n} velas: ${nombres}.`;
+  $('#totbox').textContent = p ? `Tu box: ${plata(p.precio)}` : ''; $('#vaciarbox').hidden = !n;
+}
+function quitarVela(b, v) { v.el.remove(); elegidas = elegidas.filter(x => x !== v); b.setAttribute('aria-pressed', false); }
 $$('.opcion').forEach(b => b.onclick = () => {
-  const n = b.dataset.vela, i = lugares.findIndex(l => l && l.n === n);
-  if (i >= 0) { lugares[i].el.remove(); lugares[i] = null; b.setAttribute('aria-pressed', false); }
-  else {
-    const libre = lugares.indexOf(null);
-    if (libre < 0) { estado.textContent = 'El box ya tiene tres velas. Sacá una para cambiarla.'; return; }
-    const w = +b.dataset.w, h = +b.dataset.h, alto = Math.min(43, 20.5 * h / w / .98), ancho = alto * .98 * w / h;
-    const el = new Image(); el.src = `img/${n}.webp`; el.alt = ''; el.className = 'cae';
-    el.style.cssText = `height:${alto}%;left:${X[libre] - ancho / 2}%`;
-    velas.append(el); lugares[libre] = { n, nombre: b.dataset.nombre, el }; b.setAttribute('aria-pressed', true);
-  }
-  const l = lugares.filter(Boolean).map(v => v.nombre), f = 3 - l.length;
-  estado.textContent = !l.length ? 'Todavía no elegiste ninguna vela.' : `Elegiste ${l.join(', ')}. ${f ? (f === 1 ? 'Falta una.' : `Faltan ${f}.`) : 'Tu box está completo.'}`;
+  const n = b.dataset.vela, ya = elegidas.find(v => v.n === n);
+  if (ya) quitarVela(b, ya);
+  else if (elegidas.length >= MAXBOX) { estado.textContent = `Entran hasta ${MAXBOX} velas por box. Agregá este al carrito y armá otro.`; return; }
+  else { const el = new Image(); el.src = $('img', b).getAttribute('src'); el.alt = ''; el.className = 'cae'; velas.append(el); elegidas.push({ n, nombre: b.dataset.nombre, w: +b.dataset.w, h: +b.dataset.h, el }); b.setAttribute('aria-pressed', true); }
+  acomodar();
 });
-$('.opcion[data-vela=concha]').click();
+const vaciarBox = () => { [...elegidas].forEach(v => quitarVela($(`.opcion[data-vela="${v.n}"]`), v)); acomodar(); };
+$('#vaciarbox').onclick = vaciarBox;
 $('#pedirbox').onclick = () => {
-  const l = lugares.filter(Boolean);
-  if (l.length < 3) { estado.textContent = `Elegí ${3 - l.length === 1 ? 'una vela más' : `${3 - l.length} velas`} para completar el box.`; return; }
-  agregar('mio:' + l.map(v => v.n).sort().join('+'));
+  if (elegidas.length < MINBOX) { estado.textContent = `Elegí al menos ${MINBOX} velas para armar el box.`; return; }
+  agregar('mio:' + elegidas.map(v => v.n).sort().join('+'));
 };
 
 // Video de portada
