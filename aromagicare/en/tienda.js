@@ -54,7 +54,7 @@ $('#limpiar').onclick = () => aplicar('tipo=' + tipo);
 $('#nada button').onclick = () => aplicar('tipo=todo');
 filtrar();
 
-const CLAVE = 'aromagicare-carrito-en', dcar = $('#carrito');
+const CLAVE = 'aromagicare-carrito', dcar = $('#carrito');
 const tarjetaSvg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84"><rect x="4" y="18" width="76" height="48" rx="8" fill="#6b1226"/><path d="M58 18v48" stroke="#e2a46e" stroke-width="5"/><path d="M58 40c-14-14-22 2 0 0 22 2 14-14 0 0" fill="none" stroke="#e2a46e" stroke-width="3"/></svg>');
 const limpio = s => s && s.replace(/[^\p{L}\p{N} .'-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); // nombre en la tarjeta de regalo
 const datosDe = id => {
@@ -81,7 +81,7 @@ function mensaje() {
     ...carro.map(x => { const p = datosDe(x.id); return `• ${x.c} x ${nombre(p)}: ${p.precio ? plata(p.precio) + (x.c > 1 ? ' each' : '') : 'price on request'}`; }), '',
     sub ? `Estimated subtotal: ${plata(sub)}${falta ? ' + items priced on request' : ''}` : '',
     $('#segunda').checked ? 'This is my second order.' : '', descuento() ? `15% off: − ${plata(descuento())}\nEstimated total: ${plata(sub - descuento())}` : '',
-    entrega === 'uber' ? `Delivery: Uber Moto${loc ? ' to ' + loc : ''} (I pay for the ride)` : entrega !== 'retiro' ? `Delivery: ${entrega === 'andreani' ? 'Andreani' : 'parcel service from Alta Córdoba'}${loc ? ' to ' + loc : ''}` : 'Delivery: pickup at Duarte Quirós 609', $('#regalo').checked ? 'It is a gift.' : '', '', 'Payment: bank transfer.', nota ? 'Note: ' + nota : '', '',
+    entrega === 'uber' ? `Delivery: Uber Moto${loc ? ' to ' + loc : ''} (I pay for the ride)` : entrega !== 'retiro' ? `Delivery: ${entrega === 'andreani' ? 'Andreani' : 'parcel service from Alta Córdoba'}${loc ? ' to ' + loc : ''}` : 'Delivery: pickup at Duarte Quirós 609', $('#regalo').checked ? 'It is a gift.' : '', carta() ? `\nHandwritten letter:\n“${carta()}”` : '', '', 'Payment: bank transfer.', nota ? 'Note: ' + nota : '', '',
     'Could you confirm the total and send me the bank details?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
 const esBox = id => id.startsWith('mio:') || porId[id]?.tipo === 'box', enCarro = id => carro.some(x => x.id === id), hayAlcohol = () => enCarro('vino') || enCarro('champagne');
@@ -98,6 +98,9 @@ function pintarCarro() {
   $('#lleno').hidden = !n; $('#vacio').hidden = !!n; $('#listo').hidden = true;
 }
 $('#segunda').onchange = pintarCarro;
+const carta = () => $('#regalo').checked ? $('#carta').value.trim() : '';
+$('#regalo').onchange = () => { $('#cartabox').hidden = !$('#regalo').checked; };
+$('#carta').oninput = () => { const n = 400 - $('#carta').value.length; $('#cartan').textContent = n === 400 ? 'Up to 400 characters.' : `${n} left.`; };
 const agotado = id => id.startsWith('mio:') ? id.slice(4).split('+').some(x => porId[x]?.agotado) : !!porId[id.startsWith('ped:') ? id.split(':')[1] : id]?.agotado;
 function agregar(id, c = 1) { if (agotado(id)) return; const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
 $('#items').onclick = e => {
@@ -117,7 +120,7 @@ $('#finalizar').onclick = e => {
   const entrega = $('[name=entrega]:checked').value;
   const traba = hayAlcohol() && !$('#mayor18').checked ? ['#mayor18', 'Wine and champagne are for ages 18 and over only. Tick the box to continue.'] : enCarro('flores') && !['retiro', 'uber'].includes(entrega) ? ['[name=entrega]:checked', 'Fresh flowers are only delivered in Córdoba. Choose pickup or Uber Moto, or remove the bouquet.'] : null;
   if (traba) { e.preventDefault(); $('#cerror').textContent = traba[1]; $(traba[0]).focus(); return; }
-  const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
+  const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, carta: carta(), items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
   const firma = JSON.stringify(p);
   if (ultimo.firma !== firma) { // el mismo pedido enviado dos veces conserva su número
     const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -130,7 +133,7 @@ $('#finalizar').onclick = e => {
   setTimeout(() => { $('#lleno').hidden = true; $('#listo').hidden = false; dcar.scrollTop = 0; $('#listo h3').focus(); });
 };
 $('#copnum').onclick = () => navigator.clipboard?.writeText($('#nped').textContent).then(() => $('#copnum').textContent = 'Copied', () => {});
-$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = ''; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
+$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = $('#carta').value = ''; $('#cartabox').hidden = true; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
 if (SB) api('productos?select=id,precio,estado').then(r => r.ok ? r.json() : []).then(l => {
   l.forEach(({ id, precio, estado }) => {
     if (id in EXTRA) { EXTRA[id] = precio; return; }

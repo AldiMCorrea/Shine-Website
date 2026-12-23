@@ -88,7 +88,7 @@ function mensaje() {
     ...carro.map(x => { const p = datosDe(x.id); return `• ${x.c} x ${nombre(p)}: ${p.precio ? plata(p.precio) + (x.c > 1 ? ' c/u' : '') : 'precio a consultar'}`; }), '',
     sub ? `Subtotal estimado: ${plata(sub)}${falta ? ' + lo que está a consultar' : ''}` : '',
     $('#segunda').checked ? 'Es mi segunda compra.' : '', descuento() ? `Descuento 15 %: − ${plata(descuento())}\nTotal estimado: ${plata(sub - descuento())}` : '',
-    entrega === 'uber' ? `Entrega: Uber Moto${loc ? ' a ' + loc : ''} (el viaje lo pago yo)` : entrega !== 'retiro' ? `Entrega: ${entrega === 'andreani' ? 'Andreani' : 'encomienda desde Alta Córdoba'}${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
+    entrega === 'uber' ? `Entrega: Uber Moto${loc ? ' a ' + loc : ''} (el viaje lo pago yo)` : entrega !== 'retiro' ? `Entrega: ${entrega === 'andreani' ? 'Andreani' : 'encomienda desde Alta Córdoba'}${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', carta() ? `\nCarta escrita a mano:\n«${carta()}»` : '', '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
     '¿Me confirman el total y me pasan los datos bancarios?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
 const esBox = id => id.startsWith('mio:') || porId[id]?.tipo === 'box', enCarro = id => carro.some(x => x.id === id), hayAlcohol = () => enCarro('vino') || enCarro('champagne');
@@ -105,6 +105,10 @@ function pintarCarro() {
   $('#lleno').hidden = !n; $('#vacio').hidden = !!n; $('#listo').hidden = true;
 }
 $('#segunda').onchange = pintarCarro;
+// Carta a mano: solo si el pedido es para regalo
+const carta = () => $('#regalo').checked ? $('#carta').value.trim() : '';
+$('#regalo').onchange = () => { $('#cartabox').hidden = !$('#regalo').checked; };
+$('#carta').oninput = () => { const n = 400 - $('#carta').value.length; $('#cartan').textContent = n === 400 ? 'Hasta 400 letras.' : `Te quedan ${n}.`; };
 const agotado = id => id.startsWith('mio:') ? id.slice(4).split('+').some(x => porId[x]?.agotado) : !!porId[id.startsWith('ped:') ? id.split(':')[1] : id]?.agotado;
 function agregar(id, c = 1) { if (agotado(id)) return; const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
 $('#items').onclick = e => {
@@ -125,7 +129,7 @@ $('#finalizar').onclick = e => {
   const entrega = $('[name=entrega]:checked').value;
   const traba = hayAlcohol() && !$('#mayor18').checked ? ['#mayor18', 'El vino y el champagne son solo para mayores de 18 años. Marcá la casilla para seguir.'] : enCarro('flores') && !['retiro', 'uber'].includes(entrega) ? ['[name=entrega]:checked', 'Las flores naturales se entregan solo en Córdoba. Elegí retiro o Uber Moto, o quitá el ramo.'] : null;
   if (traba) { e.preventDefault(); $('#cerror').textContent = traba[1]; $(traba[0]).focus(); return; }
-  const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
+  const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, carta: carta(), items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
   const firma = JSON.stringify(p);
   if (ultimo.firma !== firma) { // el mismo pedido enviado dos veces conserva su número
     const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -138,7 +142,7 @@ $('#finalizar').onclick = e => {
   setTimeout(() => { $('#lleno').hidden = true; $('#listo').hidden = false; dcar.scrollTop = 0; $('#listo h3').focus(); });
 };
 $('#copnum').onclick = () => navigator.clipboard?.writeText($('#nped').textContent).then(() => $('#copnum').textContent = 'Copiado', () => {});
-$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = ''; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
+$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = $('#carta').value = ''; $('#cartabox').hidden = true; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
 // Precios y stock del panel: pisan los que vienen escritos en la página
 if (SB) api('productos?select=id,precio,estado').then(r => r.ok ? r.json() : []).then(l => {
   l.forEach(({ id, precio, estado }) => {
