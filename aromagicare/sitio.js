@@ -10,11 +10,10 @@ const cerrarMenu = v => { nav.classList.toggle('abierto', v); menu.setAttribute(
 menu.onclick = () => cerrarMenu(!nav.classList.contains('abierto'));
 nav.onclick = e => { if (e.target.closest('a,button')) cerrarMenu(false); };
 
-// Fiestas: Navidad hasta el 25/12, Año Nuevo hasta el 1/1, y vuelven el 15/11
+// Boxes de fiestas: se ven del 15/11 al 1/1
 (() => {
   const d = new Date(), md = (d.getMonth() + 1) * 100 + d.getDate();
   if (md > 101 && md < 1115) { $$('[data-fiestas]').forEach(e => e.hidden = true); $('#velas').style.paddingTop = ''; }
-  else if (md > 1225 || md === 101) { $('#navidad').hidden = true; $('.pares').classList.add('uno'); }
 })();
 
 // Pedido
@@ -32,11 +31,6 @@ function enviar(e) {
 }
 $('#wsp').href = `https://wa.me/${TELEFONO}`; $('#ig').href = INSTAGRAM;
 $('#wsp').onclick = $('#ig').onclick = enviar;
-
-// Aromas
-const tiras = $$('.tira');
-const elegir = t => tiras.forEach(x => x.setAttribute('aria-expanded', x === t));
-tiras.forEach(t => { t.onclick = t.onfocus = () => elegir(t); t.onpointerenter = e => { if (e.pointerType === 'mouse') elegir(t); }; });
 
 // Armá tu box
 const lugares = [null, null, null], velas = $('#micaja .velas'), estado = $('#estado');
@@ -62,28 +56,6 @@ $('#pedirbox').onclick = () => {
   if (l.length < 3) { estado.textContent = `Elegí ${3 - l.length === 1 ? 'una vela más' : `${3 - l.length} velas`} para completar el box.`; return; }
   agregar('mio:' + l.map(v => v.n).sort().join('+'));
 };
-
-// Las cajas se abren al llegar; tocándolas se vuelven a abrir
-const chispas = (() => {
-  const c = $('.chispas'), g = c.getContext('2d'); let ps = [], raf = 0, prev = 0, ver = false;
-  const estallar = (x, y, n) => { for (let i = 0; i < n; i++) { const a = Math.random() * 6.283, v = 40 + Math.random() * 190; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, t: 0, d: 1 + Math.random() * 1.1, r: .8 + Math.random() * 1.6 }); } };
-  const cuadro = t => {
-    const dt = Math.min(.04, (t - prev) / 1000 || .016); prev = t;
-    const r = Math.min(2, devicePixelRatio), W = c.clientWidth, H = c.clientHeight;
-    if (c.width !== Math.round(W * r)) { c.width = Math.round(W * r); c.height = Math.round(H * r); }
-    g.setTransform(r, 0, 0, r, 0, 0); g.clearRect(0, 0, W, H); g.lineCap = 'round';
-    ps = ps.filter(p => (p.t += dt) < p.d);
-    for (const p of ps) { p.vx *= 1 - 1.5 * dt; p.vy = p.vy * (1 - 1.5 * dt) + 90 * dt; p.x += p.vx * dt; p.y += p.vy * dt; g.globalAlpha = (1 - p.t / p.d) ** 1.3; g.strokeStyle = p.r > 1.7 ? '#f3f0eb' : '#e2a46e'; g.lineWidth = p.r; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x - p.vx * .06, p.y - p.vy * .06); g.stroke(); }
-    raf = ps.length ? requestAnimationFrame(cuadro) : 0; if (!raf) g.clearRect(0, 0, W, H);
-  };
-  const lanzar = (fx, fy, n) => { if (quieto.matches || !c.clientWidth) return; estallar(c.clientWidth * fx, $('#anio .caja').clientHeight * fy, n); if (!raf) { prev = performance.now(); raf = requestAnimationFrame(cuadro); } };
-  new IntersectionObserver(e => ver = e[0].isIntersecting).observe(c);
-  setInterval(() => { if (ver && !document.hidden && $('#anio .caja').classList.contains('abierta')) lanzar(.15 + Math.random() * .7, .12 + Math.random() * .16, 26); }, 2600);
-  return () => setTimeout(() => { lanzar(.5, .3, 70); setTimeout(() => lanzar(.24, .2, 40), 260); setTimeout(() => lanzar(.78, .18, 40), 480); }, 650);
-})();
-function abrir(c) { c.classList.add('abierta'); if (c.closest('#anio')) chispas(); }
-const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); setTimeout(() => abrir(e.target), 250); } }), { threshold: .55 });
-$$('button.caja').forEach(c => { io.observe(c); c.onclick = () => { if (!c.classList.contains('abierta')) return abrir(c); c.classList.remove('abierta'); setTimeout(() => abrir(c), quieto.matches ? 0 : 1100); }; });
 
 // Video de portada
 (() => {
