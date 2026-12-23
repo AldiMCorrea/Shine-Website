@@ -21,7 +21,7 @@ nav.onclick = () => cerrarMenu(false);
 // Pedido
 const dlg = $('#pedido'), msj = $('#msj'), aviso = $('#copiado');
 function pedir(que) {
-  msj.value = que ? `¡Hola Aromagicare! Quiero consultar por ${que}. ¿Me pasan precio y disponibilidad?` : '¡Hola Aromagicare! Quiero hacer un pedido. ¿Me pasan precios y disponibilidad?';
+  msj.value = que ? `¡Hola Aromagicare! Quiero consultar por ${que}. ${que.includes('$') ? '¿Tienen disponible?' : '¿Me pasan precio y disponibilidad?'}` : '¡Hola Aromagicare! Quiero hacer un pedido. ¿Me pasan precios y disponibilidad?';
   aviso.textContent = ''; dlg.showModal();
 }
 $$('[data-pedido]').forEach(b => b.onclick = () => pedir(b.dataset.pedido));
