@@ -99,7 +99,8 @@ function pintarCarro() {
 }
 $('#segunda').onchange = pintarCarro;
 const carta = () => $('#regalo').checked ? $('#carta').value.trim() : '';
-$('#regalo').onchange = () => { $('#cartabox').hidden = !$('#regalo').checked; };
+const ejemplo = $('#nota').placeholder;
+$('#regalo').onchange = () => { const r = $('#regalo').checked; $('#cartabox').hidden = !r; $('#nota').placeholder = r ? '' : ejemplo; }; // el ejemplo pasa a la carta
 $('#carta').oninput = () => { const n = 400 - $('#carta').value.length; $('#cartan').textContent = n === 400 ? 'Up to 400 characters.' : `${n} left.`; };
 const agotado = id => id.startsWith('mio:') ? id.slice(4).split('+').some(x => porId[x]?.agotado) : !!porId[id.startsWith('ped:') ? id.split(':')[1] : id]?.agotado;
 function agregar(id, c = 1) { if (agotado(id)) return; const x = carro.find(y => y.id === id); x ? x.c = Math.min(99, x.c + c) : carro.push({ id, c }); pintarCarro(); abrirDlg(dcar); }
@@ -133,7 +134,7 @@ $('#finalizar').onclick = e => {
   setTimeout(() => { $('#lleno').hidden = true; $('#listo').hidden = false; dcar.scrollTop = 0; $('#listo h3').focus(); });
 };
 $('#copnum').onclick = () => navigator.clipboard?.writeText($('#nped').textContent).then(() => $('#copnum').textContent = 'Copied', () => {});
-$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = $('#carta').value = ''; $('#cartabox').hidden = true; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
+$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = $('#carta').value = ''; $('#regalo').onchange(); pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
 if (SB) api('productos?select=id,precio,estado').then(r => r.ok ? r.json() : []).then(l => {
   l.forEach(({ id, precio, estado }) => {
     if (id in EXTRA) { EXTRA[id] = precio; return; }

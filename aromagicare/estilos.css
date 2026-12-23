@@ -221,3 +221,6 @@ dialog .campo{display:grid;gap:6px;font-weight:600;font-size:16px}dialog .campo 
 .idioma{display:flex;border:1px solid var(--salvia);border-radius:99px;padding:3px;font-weight:600;font-size:15px}.idioma>*{display:grid;place-items:center;min-width:42px;min-height:40px;border-radius:99px;text-decoration:none}.idioma [aria-current]{background:var(--brote)}.idioma a:hover{text-decoration:underline;text-underline-offset:4px}
 @media(max-width:1180px){.idioma{padding:0}.idioma [aria-current]{display:none}.idioma>*{min-width:44px;min-height:44px}}
 @media(max-width:900px){.cab{gap:8px}.cab .logo img{width:clamp(84px,29vw,140px)}.menu{padding:0}}@media(max-width:380px){.cab{gap:5px;padding-left:14px}.cab .logo img{width:78px}.cab .abrecarro{padding:8px 10px}}
+#nota{min-height:170px}
+@media(max-width:380px){#lleno{grid-template-columns:minmax(0,1fr)}#carrito{padding-left:16px;padding-right:16px}#items .cant{flex-wrap:wrap}}
+@media(max-width:340px){#nota{min-height:260px}}
