@@ -87,59 +87,45 @@ function abrir(c) { c.classList.add('abierta'); if (c.closest('#anio')) chispas(
 const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); setTimeout(() => abrir(e.target), 250); } }), { threshold: .55 });
 $$('button.caja').forEach(c => { io.observe(c); c.onclick = () => { if (!c.classList.contains('abierta')) return abrir(c); c.classList.remove('abierta'); setTimeout(() => abrir(c), quieto.matches ? 0 : 1100); }; });
 
-// La llama
+// Video de portada
 (() => {
-  const portada = $('.portada'), cv = $('.llama'), boton = $('#encender');
-  const gl = cv.getContext('webgl', { premultipliedAlpha: true, alpha: true });
-  let enc = false, k = 0, viento = 0, raf = 0, prev = 0, ver = true, u = {};
-  if (gl) {
-    const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; };
-    const p = gl.createProgram();
-    gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;varying vec2 v;void main(){v=a*.5+.5;gl_Position=vec4(a,0.,1.);}'));
-    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `precision highp float;varying vec2 v;uniform float t,k,w;
-float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
-void main(){
- float y=(v.y-.12)/(.70*max(k,.02));
- float s=(n(vec2(t*1.3,v.y*1.6-t*1.1))-.5)*.16+w*.22;
- float x=(v.x-.5-s*max(y,0.)*max(y,0.))*1.;
- float yy=clamp(y,0.,1.);
- float an=.155*sqrt(yy*1.0+.03)*pow(1.-yy,.95)*2.35*(.55+.45*k);
- an+=(n(vec2(v.y*7.-t*2.6,t*.7))-.5)*.022*yy;
- float d=abs(x)/max(an,.0015);
- float cuerpo=(1.-smoothstep(.55,1.05,d))*step(0.,y)*step(y,1.);
- float nucleo=(1.-smoothstep(.0,.72,d))*smoothstep(.04,.3,yy)*(1.-smoothstep(.55,.98,yy));
- vec3 c=mix(vec3(1.,.47,.10),vec3(1.,.80,.36),nucleo);c=mix(c,vec3(1.,.97,.84),nucleo*nucleo);
- float azul=(1.-smoothstep(.0,.2,yy));c=mix(c,vec3(.28,.40,.95),azul*.6);
- float al=cuerpo*mix(.92,.4,azul)*smoothstep(0.,.12,k);
- vec2 g=vec2((v.x-.5)*1.05,(v.y-.42)*.95);float gl=exp(-dot(g,g)*16.)*.42*k;
- gl*=smoothstep(.0,.2,v.x)*smoothstep(1.,.8,v.x)*smoothstep(0.,.15,v.y)*smoothstep(1.,.85,v.y);
- vec3 o=c*al+vec3(1.,.55,.2)*gl*(1.-al);
- gl_FragColor=vec4(o,al+gl*.5*(1.-al));}`));
-    gl.linkProgram(p); gl.useProgram(p);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const a = gl.getAttribLocation(p, 'a'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
-    for (const q of 'tkw') u[q] = gl.getUniformLocation(p, q);
-  }
-  const cuadro = ms => {
-    const dt = Math.min(.05, (ms - prev) / 1000 || .016); prev = ms;
-    k += ((enc ? 1 : 0) - k) * (quieto.matches ? 1 : Math.min(1, dt * (enc ? 2.6 : 6)));
-    if (!enc && k < .01) k = 0;
-    viento *= Math.exp(-dt * 2.2);
-    const t = quieto.matches ? 1 : ms / 1000, par = 1 + (Math.sin(t * 9) * .02 + Math.sin(t * 5.3) * .035 + Math.sin(t * 17) * .012);
-    portada.style.setProperty('--luz', (k * par * .94).toFixed(3));
-    if (gl) {
-      const r = Math.min(2, devicePixelRatio), W = Math.round(cv.clientWidth * r), H = Math.round(cv.clientHeight * r);
-      if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; gl.viewport(0, 0, W, H); }
-      gl.uniform1f(u.t, t); gl.uniform1f(u.k, k); gl.uniform1f(u.w, Math.max(-1, Math.min(1, viento))); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); if (k > 0) gl.drawArrays(gl.TRIANGLES, 0, 3);
+  const v = $('#video'), pausa = $('#pausa'), son = $('#sonido'); let porUsuario = false;
+  const pinta = () => { pausa.textContent = v.paused ? 'Reproducir' : 'Pausar'; son.textContent = v.muted ? 'Activar sonido' : 'Silenciar'; };
+  ['play', 'pause', 'volumechange'].forEach(e => v.addEventListener(e, pinta));
+  const seguir = () => v.play().catch(pinta);
+  pausa.onclick = () => { porUsuario = !v.paused; v.paused ? seguir() : v.pause(); };
+  son.onclick = () => { v.muted = !v.muted; if (!v.muted) { v.currentTime = 0; porUsuario = false; seguir(); } };
+  if (quieto.matches) porUsuario = true;
+  new IntersectionObserver(e => { if (!e[0].isIntersecting) v.pause(); else if (!porUsuario) seguir(); }, { threshold: .15 }).observe(v);
+  pinta();
+})();
+
+// Vidrio líquido: refracción en los bordes. Solo Chromium admite filtros SVG en backdrop-filter; el resto usa el desenfoque del CSS.
+(() => {
+  if (!navigator.userAgentData) return;
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', 0); svg.setAttribute('height', 0); svg.style.position = 'absolute'; svg.setAttribute('aria-hidden', true); document.body.append(svg);
+  const mapa = (w, h, r, borde) => {
+    const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'), d = g.createImageData(w, h);
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
+      const px = x + .5 - w / 2, py = y + .5 - h / 2, qx = Math.abs(px) - w / 2 + r, qy = Math.abs(py) - h / 2 + r;
+      const mx = Math.max(qx, 0), my = Math.max(qy, 0), l = Math.hypot(mx, my), dentro = -(l + Math.min(Math.max(qx, qy), 0) - r);
+      let nx = 0, ny = 0; if (l > 0) { nx = mx / l * Math.sign(px); ny = my / l * Math.sign(py); } else if (qx > qy) nx = Math.sign(px); else ny = Math.sign(py);
+      const f = Math.max(0, 1 - dentro / borde), k = f * f * 127;
+      d.data[i] = 128 - nx * k; d.data[i + 1] = 128 - ny * k; d.data[i + 2] = 128; d.data[i + 3] = 255;
     }
-    raf = ver && (enc || k > 0) && !quieto.matches ? requestAnimationFrame(cuadro) : 0;
+    g.putImageData(d, 0, 0); return c.toDataURL();
   };
-  const seguir = () => { if (!raf) { prev = performance.now(); raf = requestAnimationFrame(cuadro); } };
-  const poner = v => { enc = v; portada.classList.toggle('noche', v); boton.textContent = v ? 'Apagar la vela' : 'Encender la vela'; seguir(); };
-  let tocado = false;
-  boton.onclick = () => { tocado = true; poner(!enc); };
-  portada.addEventListener('pointermove', e => { viento += e.movementX * .006; });
-  new IntersectionObserver(e => { ver = e[0].isIntersecting; if (ver && enc) seguir(); }).observe(portada);
-  setTimeout(() => { if (!tocado) poner(true); }, quieto.matches ? 0 : 1700);
+  let n = 0;
+  const lente = el => {
+    const w = el.offsetWidth, h = el.offsetHeight; if (!w || !h || el._t === w + 'x' + h) return; el._t = w + 'x' + h;
+    const id = el._id ||= 'lente' + n++, r = Math.min(parseFloat(getComputedStyle(el).borderRadius) || 0, h / 2, w / 2), borde = Math.min(34, h / 2);
+    $('#' + id)?.remove();
+    const f = document.createElementNS(NS, 'filter'); f.id = id;
+    for (const [k, v] of Object.entries({ x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse', primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' })) f.setAttribute(k, v);
+    f.innerHTML = `<feImage href="${mapa(w, h, r, borde)}" x="0" y="0" width="${w}" height="${h}" result="m"/><feGaussianBlur in="SourceGraphic" stdDeviation="${h > 120 ? 5 : 3}" result="b"/><feDisplacementMap in="b" in2="m" scale="${Math.min(90, h * .9)}" xChannelSelector="R" yChannelSelector="G"/>`;
+    svg.append(f); el.style.backdropFilter = `url(#${id}) saturate(1.6)`;
+  };
+  const ro = new ResizeObserver(es => es.forEach(e => lente(e.target)));
+  $$('.cab, .panel, .mandos .vidrio, .retiro .dato').forEach(e => ro.observe(e));
 })();
