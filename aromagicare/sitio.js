@@ -88,7 +88,7 @@ $$('button.caja').forEach(c => { io.observe(c); c.onclick = () => { if (!c.class
 // Video de portada
 (() => {
   const v = $('#video'), pausa = $('#pausa'), son = $('#sonido'); let porUsuario = false;
-  const pinta = () => { pausa.textContent = v.paused ? 'Reproducir' : 'Pausar'; son.textContent = v.muted ? 'Activar sonido' : 'Silenciar'; };
+  const pinta = () => { pausa.setAttribute('aria-label', v.paused ? 'Reproducir video' : 'Pausar video'); son.setAttribute('aria-label', v.muted ? 'Activar sonido' : 'Silenciar'); pausa.classList.toggle('alt', v.paused); son.classList.toggle('alt', !v.muted); };
   ['play', 'pause', 'volumechange'].forEach(e => v.addEventListener(e, pinta));
   const seguir = () => v.play().catch(pinta);
   pausa.onclick = () => { porUsuario = !v.paused; v.paused ? seguir() : v.pause(); };
@@ -125,5 +125,5 @@ $$('button.caja').forEach(c => { io.observe(c); c.onclick = () => { if (!c.class
     svg.append(f); el.style.backdropFilter = `url(#${id}) saturate(1.6)`;
   };
   const ro = new ResizeObserver(es => es.forEach(e => lente(e.target)));
-  $$('.cab, .panel, .mandos .vidrio, .retiro .dato').forEach(e => ro.observe(e));
+  $$('.cab, .panel, .dock, .retiro .dato').forEach(e => ro.observe(e));
 })();

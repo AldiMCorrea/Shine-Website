@@ -195,6 +195,25 @@ $('#fres').onsubmit = e => {
   open(`https://wa.me/${TELEFONO}?text=${encodeURIComponent(`¡Hola Aromagicare! Les dejo mi opinión: ${$('[name=est]:checked').value} de 5 estrellas.\n\n${$('#rtexto').value.trim()}${n ? '\n\n' + n : ''}\n\nPueden publicarla en la web.`)}`, '_blank', 'noopener');
 };
 
+// Portada: qué se ve en cada escena del video
+(() => {
+  const v = $('#video'), tr = $$('.tramos button'), FIN = 17.4;
+  const E = [[0, 'sandia-frutilla'], [3.5, 'pino'], [8.5, 'concha'], [11.1, 'fiestas-claro'], [13.8, null]]; let hoy = -1;
+  const pinta = () => {
+    const t = v.currentTime, k = E.findLastIndex(e => t >= e[0]), fin = E[k + 1]?.[0] ?? FIN;
+    tr.forEach((b, i) => b.firstChild.style.transform = `scaleX(${i < k ? 1 : i > k ? 0 : Math.min(1, (t - E[k][0]) / (fin - E[k][0]))})`);
+    if (k === hoy) return; hoy = k; tr.forEach((b, i) => i === k ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current'));
+    const p = porId[E[k][1]], hay = p && disponible(p);
+    $('#escn').textContent = hay ? p.n : 'Toda la colección'; $('#escp').textContent = hay ? (p.precio ? plata(p.precio) : 'A consultar') : `${PRODUCTOS.filter(disponible).length} productos`;
+    $('#escb').textContent = hay ? 'Agregar' : 'Ver todo'; $('#escb').setAttribute('aria-label', hay ? `Agregar ${p.n} al carrito` : 'Ver todos los productos');
+    $('#escb').onclick = () => { if (hay) return agregar(p.id); aplicar('tipo=todo'); $('#velas').scrollIntoView(); };
+  };
+  tr.forEach((b, i) => b.onclick = () => { v.currentTime = E[i][0] + .7; });
+  ['timeupdate', 'seeked'].forEach(e => v.addEventListener(e, pinta)); pinta();
+})();
+
+$('#arrep').onclick = () => { pedir(''); msj.value = '¡Hola Aromagicare! Quiero arrepentirme de una compra.\n\nNombre:\nFecha de la compra:\nProducto:'; };
+
 // Volver arriba
 const arriba = $('#arriba'); arriba.onclick = () => { scrollTo({ top: 0 }); $('.cab .logo').focus({ preventScroll: true }); };
 addEventListener('scroll', () => arriba.classList.toggle('on', scrollY > innerHeight * 1.2), { passive: true });
