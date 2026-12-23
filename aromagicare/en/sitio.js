@@ -96,3 +96,17 @@ $('#pedirbox').onclick = () => {
   const ro = new ResizeObserver(es => es.forEach(e => lente(e.target)));
   $$('.cab, .panel, .dock, .retiro .dato').forEach(e => ro.observe(e));
 })();
+(() => {
+  const a = document.querySelector('.idioma a'), secs = [...document.querySelectorAll('main > section[id]')]; if (!a) return;
+  const base = a.getAttribute('href');
+  a.addEventListener('click', () => {
+    const s = secs.filter(x => x.getBoundingClientRect().top <= 140).pop();
+    try { sessionStorage.setItem('idioma-sec', s && scrollY > 200 ? s.id : ''); } catch {}
+    a.href = base + '?v=' + Date.now().toString(36);
+  });
+  if (!/[?&]v=/.test(location.search)) return;
+  history.replaceState(null, '', location.pathname + location.hash);
+  let id = ''; try { id = sessionStorage.getItem('idioma-sec') || ''; sessionStorage.removeItem('idioma-sec'); } catch {}
+  const ir = () => document.getElementById(id)?.scrollIntoView({ behavior: 'instant' });
+  if (id) { ir(); addEventListener('load', ir, { once: true }); }
+})();
