@@ -5,7 +5,7 @@ const esc = t => String(t ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};
 const llano = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const EST = { nuevo: ['New', 'New'], esperando_pago: ['Awaiting payment', 'Awaiting payment'], pagado: ['Paid', 'Paid'], enviado: ['Sent', 'Sent'], resena_pedida: ['Review requested', 'Review requested'], entregado: ['Delivered', 'Delivered'], cancelado: ['Canceled', 'Canceled'] };
 const COBRADO = ['pagado', 'enviado', 'resena_pedida', 'entregado'];
-const TIPOS = { pedido: 'Studio pieces', escultural: 'Sculptural candles', frasco: 'Jar candles', box: 'Boxes', coleccion: 'Collections', extra: 'Subscription and box' };
+const TIPOS = { pedido: 'Studio pieces', escultural: 'Sculptural candles', frasco: 'Jar candles', box: 'Boxes', coleccion: 'Collections', extra: 'Subscription and box', adicional: 'Box add-ons' };
 let PED = [], PROD = [], AJ = {}, filtro = 'nuevo';
 
 function avisar(t) { const a = $('#aviso'); a.textContent = t; clearTimeout(avisar.t); avisar.t = setTimeout(() => a.textContent = '', 4000); }
@@ -23,7 +23,7 @@ const datos = DEMO ? {
       p(5, 'AR-EJ5P1', 'Test customer', 'entregado', 90, [it(6, 'Venus', 14000)], { pagado_el: hace(80) })];
   },
   async pedido() {}, async quitar() {}, async producto() {}, async ajustes() { return { retiro: 'Duarte Quirós 609, Córdoba', link_resena: 'https://www.shinecba.com/aromagicare/en/#resenas' }; }, async guardarAjustes() {},
-  async productos() { const d = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); return JSON.parse($('#datos', d).textContent).map(p => ({ id: p.id, nombre: p.n, tipo: p.tipo, precio: p.precio, estado: 'disponible', foto: p.img })).concat([{ id: 'suscripcion', nombre: 'Monthly subscription', tipo: 'extra', precio: 13500, estado: 'disponible', foto: '../img/suscripcion.webp' }, { id: 'caja', nombre: 'Box and card (Build your box)', tipo: 'extra', precio: 8000, estado: 'disponible' }]); }
+  async productos() { const d = new DOMParser().parseFromString(await (await fetch('index.html')).text(), 'text/html'); return JSON.parse($('#datos', d).textContent).concat(JSON.parse($('#datosmod', d).textContent).adicionales).map(p => ({ id: p.id, nombre: p.n, tipo: p.tipo, precio: p.precio, estado: 'disponible', foto: p.img })).concat([{ id: 'suscripcion', nombre: 'Monthly subscription', tipo: 'extra', precio: 13500, estado: 'disponible', foto: '../img/suscripcion.webp' }, { id: 'caja', nombre: 'Box and card (Build your box)', tipo: 'extra', precio: 8000, estado: 'disponible' }]); }
 } : {
   pedidos: () => real(db.from('pedidos').select('*, pedido_items(id,nombre,detalle,precio,cantidad)').order('creado', { ascending: false }).limit(1000)),
   pedido: async (id, c) => { if (!(await real(db.from('pedidos').update(c).eq('id', id).select('id'))).length) throw Error('sin cambios'); },

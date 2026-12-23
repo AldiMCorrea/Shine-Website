@@ -1,5 +1,6 @@
 const PRODUCTOS = JSON.parse($('#datos').textContent), porId = Object.fromEntries(PRODUCTOS.map(p => [p.id, p]));
 const MOD = JSON.parse($('#datosmod').textContent);
+MOD.adicionales.forEach(a => porId[a.id] = a); // se suman a un box: no tienen ficha ni aparecen en el catálogo
 const AROMAS = Object.fromEntries(Object.entries(MOD.aromas).map(([k, a]) => [k, a.n]));
 const plata = n => 'ARS ' + n.toLocaleString('en-US');
 const llano = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -71,7 +72,7 @@ const datosDe = id => {
 };
 let carro = [];
 try { carro = JSON.parse(localStorage.getItem(CLAVE) || '[]').filter(x => typeof x.id === 'string' && datosDe(x.id) && disponible(datosDe(x.id)) && x.c > 0).map(x => ({ id: x.id, c: Math.min(99, Math.floor(x.c)) })); } catch { carro = []; }
-const nombre = p => p.n + (/^(box|otro|coleccion)$/.test(p.tipo) ? '' : ' candle') + (p.detalle ? ` (${p.detalle})` : '');
+const nombre = p => p.n + (/^(box|otro|coleccion|adicional)$/.test(p.tipo) ? '' : ' candle') + (p.detalle ? ` (${p.detalle})` : '');
 const descuento = () => $('#segunda').checked ? Math.round(carro.reduce((s, x) => s + (x.id.startsWith('gift:') ? 0 : (datosDe(x.id).precio || 0) * x.c), 0) * .15) : 0;
 function mensaje() {
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
@@ -83,7 +84,12 @@ function mensaje() {
     entrega === 'uber' ? `Delivery: Uber Moto${loc ? ' to ' + loc : ''} (I pay for the ride)` : entrega !== 'retiro' ? `Delivery: ${entrega === 'andreani' ? 'Andreani' : 'parcel service from Alta Córdoba'}${loc ? ' to ' + loc : ''}` : 'Delivery: pickup at Duarte Quirós 609', $('#regalo').checked ? 'It is a gift.' : '', '', 'Payment: bank transfer.', nota ? 'Note: ' + nota : '', '',
     'Could you confirm the total and send me the bank details?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
+const esBox = id => id.startsWith('mio:') || porId[id]?.tipo === 'box', enCarro = id => carro.some(x => x.id === id), hayAlcohol = () => enCarro('vino') || enCarro('champagne');
 function pintarCarro() {
+  const conBox = carro.some(x => esBox(x.id)); if (!conBox) carro = carro.filter(x => porId[x.id]?.tipo !== 'adicional');
+  const libres = MOD.adicionales.filter(a => disponible(a) && !a.agotado && !enCarro(a.id));
+  $('#extras').hidden = !conBox || !libres.length; $('#extras div').innerHTML = libres.map(a => `<button type="button" data-agregar="${a.id}">${foto(a)}<span>${a.n}<small>${plata(a.precio)}</small></span></button>`).join('');
+  $('#mayor').hidden = !hayAlcohol();
   try { localStorage.setItem(CLAVE, JSON.stringify(carro)); } catch {}
   const n = carro.reduce((s, x) => s + x.c, 0); $('#cuenta').textContent = n; $('.abrecarro').setAttribute('aria-label', `Cart, ${n} ${n === 1 ? 'item' : 'items'}`);
   $('#items').innerHTML = carro.map((x, i) => { const p = datosDe(x.id); return `<li>${foto(p)}<div><strong>${p.n}</strong>${p.detalle ? `<small>${p.detalle}</small>` : ''}<small>${p.precio ? plata(p.precio * x.c) : 'Price on request'}</small><div class="cant"><button type="button" data-i="${i}" data-d="-1" aria-label="Remove one ${p.n}">−</button><span>${x.c}</span><button type="button" data-i="${i}" data-d="1" aria-label="Add one ${p.n}">+</button><button type="button" class="quitar" data-i="${i}" data-d="0" aria-label="Remove ${p.n} from cart">Remove</button></div></div></li>`; }).join('');
@@ -109,6 +115,8 @@ $('#finalizar').onclick = e => {
   const falta = cliente.length < 2 ? ['#cnombre', 'Please enter your name.'] : num.length < 8 || num.length > 15 ? ['#cwsp', 'Please enter your WhatsApp number with area code.'] : null;
   if (falta) { e.preventDefault(); $('#cerror').textContent = falta[1]; $(falta[0]).focus(); return; }
   const entrega = $('[name=entrega]:checked').value;
+  const traba = hayAlcohol() && !$('#mayor18').checked ? ['#mayor18', 'Wine and champagne are for ages 18 and over only. Tick the box to continue.'] : enCarro('flores') && !['retiro', 'uber'].includes(entrega) ? ['[name=entrega]:checked', 'Fresh flowers are only delivered in Córdoba. Choose pickup or Uber Moto, or remove the bouquet.'] : null;
+  if (traba) { e.preventDefault(); $('#cerror').textContent = traba[1]; $(traba[0]).focus(); return; }
   const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
   const firma = JSON.stringify(p);
   if (ultimo.firma !== firma) { // el mismo pedido enviado dos veces conserva su número
@@ -122,12 +130,13 @@ $('#finalizar').onclick = e => {
   setTimeout(() => { $('#lleno').hidden = true; $('#listo').hidden = false; dcar.scrollTop = 0; $('#listo h3').focus(); });
 };
 $('#copnum').onclick = () => navigator.clipboard?.writeText($('#nped').textContent).then(() => $('#copnum').textContent = 'Copied', () => {});
-$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda'].forEach(x => $(x).checked = false); $('#nota').value = ''; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
+$('#otropedido').onclick = () => { carro = []; ultimo = {}; ['#regalo', '#segunda', '#mayor18'].forEach(x => $(x).checked = false); $('#nota').value = ''; pintarCarro(); dcar.close(); $('#velas').scrollIntoView(); };
 if (SB) api('productos?select=id,precio,estado').then(r => r.ok ? r.json() : []).then(l => {
   l.forEach(({ id, precio, estado }) => {
     if (id in EXTRA) { EXTRA[id] = precio; return; }
     const p = porId[id]; if (!p) return;
     p.precio = precio; p.agotado = estado === 'agotado'; p.oculto = estado === 'oculto';
+    $$(`[data-ad="${id}"]`).forEach(b => { b.hidden = p.agotado || p.oculto; $('.pad', b).textContent = plata(precio); });
     $$(`.pieza[data-id="${id}"] .ver`).forEach(b => { b.textContent = plata(precio); b.setAttribute('aria-label', `See ${p.n}, ${plata(precio)}`); });
     $$(`[data-agregar="${id}"]`).forEach(b => { const bx = b.closest('.bx'); if (bx) { $('.precio', bx).textContent = plata(precio); bx.hidden = p.oculto; } b.closest('.pieza')?.classList.toggle('sinstock', p.agotado); if (p.agotado) { b.disabled = true; b.textContent = 'Sold out'; } });
     $$(`.opcion[data-vela="${id}"]`).forEach(b => { b.disabled = p.agotado || p.oculto; $('small', b).textContent = plata(precio); });
@@ -143,11 +152,12 @@ function ver(id) {
   const otros = PRODUCTOS.filter(q => q !== p && disponible(q) && q.tipo === p.tipo && $(`[data-id="${q.id}"]`, grilla)).sort((a, b) => b.aromas.filter(x => p.aromas.includes(x)).length - a.aromas.filter(x => p.aromas.includes(x)).length).slice(0, 3);
   $('#fcont').innerHTML = `<figure class="${p.foto ? 'llena' : ''}" style="background:var(--${p.f || 'crema'})"><img src="${p.img}" width="${p.w}" height="${p.h}" alt="${p.alt}"></figure><div class="fdat"><h2 id="tf">${p.n}</h2><p class="fprecio">${p.precio ? plata(p.precio) : 'Price on request'}</p><p>${p.d}</p>${p.aromas.length ? `<p><strong>Scent:</strong> ${lista(p.aromas.map(a => AROMAS[a]))}</p>` : ''}
   ${p.tipo === 'pedido' ? `<fieldset class="colores"><legend>Color</legend><label style="--k:conic-gradient(#f0e4cd,#cfa79b,#7d1a33,#9fae8c,#f0e4cd)"><input type="radio" name="fcolor" value="foto" checked><span></span>As pictured</label>${Object.entries(MOD.colores).map(([k, c]) => `<label style="--k:${c.h}"><input type="radio" name="fcolor" value="${k}"><span></span>${c.n}</label>`).join('')}</fieldset><label class="campo">Scent<select id="farom"><option value="">Decide later</option>${Object.entries(AROMAS).map(([k, n]) => `<option value="${k}"${k === aromaPed ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}
+  ${p.tipo === 'box' && MOD.adicionales.some(a => disponible(a) && !a.agotado) ? `<fieldset class="fadic"><legend>Add something to the box</legend>${MOD.adicionales.filter(a => disponible(a) && !a.agotado).map(a => `<label><input type="checkbox" name="fadic" value="${a.id}"${enCarro(a.id) ? ' checked disabled' : ''}>${foto(a)}<span>${a.n}</span><strong>${plata(a.precio)}</strong></label>`).join('')}</fieldset>` : ''}
   <div class="comprar"><div class="cant"><button type="button" data-q="-1" aria-label="Remove one">−</button><span id="fq" aria-live="polite">1</span><button type="button" data-q="1" aria-label="Add one">+</button></div><button type="button" class="boton" id="fadd"${p.agotado ? ' disabled' : ''}>${p.agotado ? 'Sold out' : 'Add to cart'}</button></div>
   ${p.inc.length ? `<details open><summary>${p.tipo === 'coleccion' ? 'What the image shows' : 'What is included'}</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Candle care</summary><p>Trim the wick to about 5 mm (¼ in) before each burn. The first time, wait until the whole surface has melted before putting it out.</p></details><details><summary>Delivery and payment</summary><p>You pay by bank transfer: we send you the details by WhatsApp. We ship across Argentina, at an extra cost. You can also pick up at Duarte Quirós 609, Córdoba, by arrangement.</p></details>
   <h3>You may also like</h3><div class="filas">${otros.map(fila).join('')}</div></div>`;
   let q = 1; $$('[data-q]', dficha).forEach(b => b.onclick = () => { q = Math.max(1, Math.min(99, q + +b.dataset.q)); $('#fq').textContent = q; });
-  $('#fadd').onclick = () => { const c = $('[name=fcolor]:checked')?.value, a = $('#farom')?.value; agregar(p.tipo === 'pedido' && (c !== 'foto' || a) ? `ped:${id}:${c}${a ? ':' + a : ''}` : id, q); }; abrirDlg(dficha); dficha.scrollTop = 0; $('#fcont').scrollTop = 0;
+  $('#fadd').onclick = () => { const c = $('[name=fcolor]:checked')?.value, a = $('#farom')?.value, ad = $$('[name=fadic]:checked:not(:disabled)').map(x => x.value); agregar(p.tipo === 'pedido' && (c !== 'foto' || a) ? `ped:${id}:${c}${a ? ':' + a : ''}` : id, q); ad.forEach(x => agregar(x)); }; abrirDlg(dficha); dficha.scrollTop = 0; $('#fcont').scrollTop = 0;
 }
 
 const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Pickup at Duarte Quirós 609', '#retiro', 'pickup address map store where delivery'], ['Uber Moto delivery in Córdoba', '#envios', 'uber moto shipping cordoba home delivery'], ['Andreani shipping and parcel service', '#envios', 'andreani shipping mail parcel alta cordoba argentina country'], ['How to care for your candle', '#cuidado', 'care wick last clean jar'], ['Build your box', '#armar', 'build custom box choice gift personalized'], ['Gift card', '#tarjeta', 'gift card present amount'], ['Monthly subscription', '#suscripcion', 'subscription month club'], ['Leave a review', '#resenas', 'review opinion comment'], ['Scent guide', '#aromas', 'scent aroma perfume ' + Object.values(MOD.aromas).map(a => a.n + ' ' + a.s).join(' ')]];
