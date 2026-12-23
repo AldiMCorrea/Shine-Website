@@ -58,23 +58,30 @@ filtrar();
 
 // Carrito: se guarda en este navegador
 const CLAVE = 'aromagicare-carrito', dcar = $('#carrito');
+const MOD = JSON.parse($('#datosmod').textContent);
+const dibujo = (m, c) => 'data:image/svg+xml,' + encodeURIComponent(MOD.modelos[m].svg.replaceAll('#COLOR#', MOD.colores[c].h));
+const tarjetaSvg = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 84 84"><rect x="4" y="18" width="76" height="48" rx="8" fill="#6b1226"/><path d="M58 18v48" stroke="#e2a46e" stroke-width="5"/><path d="M58 40c-14-14-22 2 0 0 22 2 14-14 0 0" fill="none" stroke="#e2a46e" stroke-width="3"/></svg>');
 const datosDe = id => {
   if (porId[id]) return porId[id];
+  const [t, a, b] = id.split(':');
+  if (t === 'ped') return Object.hasOwn(MOD.modelos, a) && Object.hasOwn(MOD.colores, b) ? { id, n: `Vela ${MOD.modelos[a].n}, a pedido`, detalle: 'Color ' + MOD.colores[b].n.toLowerCase(), precio: null, img: dibujo(a, b), w: 160, h: 240, tipo: 'otro' } : null;
+  if (t === 'gift') return +a >= 5000 && +a <= 500000 && Number.isInteger(+a) ? { id, n: 'Tarjeta de regalo', precio: +a, img: tarjetaSvg, w: 84, h: 84, tipo: 'otro' } : null;
+  if (t === 'sus') return a === 'sorpresa' || Object.hasOwn(AROMAS, a) ? { id, n: 'Suscripción mensual', detalle: a === 'sorpresa' ? 'Aroma sorpresa' : 'Aroma ' + AROMAS[a], precio: null, img: 'img/cereza.webp', w: 710, h: 847, tipo: 'otro' } : null;
   if (!id.startsWith('mio:')) return null;
   const v = id.slice(4).split('+').map(x => porId[x]); if (v.length !== 3 || v.some(x => !x)) return null;
   return { id, n: 'Box a elección', detalle: lista(v.map(x => x.n)), precio: null, img: v[0].img, w: v[0].w, h: v[0].h, tipo: 'box' };
 };
 let carro = [];
 try { carro = JSON.parse(localStorage.getItem(CLAVE) || '[]').filter(x => typeof x.id === 'string' && datosDe(x.id) && disponible(datosDe(x.id)) && x.c > 0).map(x => ({ id: x.id, c: Math.min(99, Math.floor(x.c)) })); } catch { carro = []; }
-const nombre = p => (p.tipo === 'box' || /^(Frasco|Cuenco)/.test(p.n) ? '' : 'Vela ') + p.n + (p.detalle ? ` (${p.detalle})` : '');
+const nombre = p => (p.tipo === 'box' || p.tipo === 'otro' || /^(Frasco|Cuenco)/.test(p.n) ? '' : 'Vela ') + p.n + (p.detalle ? ` (${p.detalle})` : '');
 function mensaje() {
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
   const envio = $('[name=entrega]:checked').value === 'envio', loc = $('#localidad').value.trim(), nota = $('#nota').value.trim();
   return ['¡Hola Aromagicare! Quiero hacer este pedido:', '',
     ...carro.map(x => { const p = datosDe(x.id); return `• ${x.c} x ${nombre(p)}: ${p.precio ? plata(p.precio) + (x.c > 1 ? ' c/u' : '') : 'precio a consultar'}`; }), '',
     sub ? `Subtotal estimado: ${plata(sub)}${falta ? ' + lo que está a consultar' : ''}` : '',
-    envio ? `Entrega: envío${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', nota ? 'Nota: ' + nota : '', '',
-    '¿Me confirman precio y disponibilidad?'].filter((l, i, a) => l || a[i - 1]).join('\n');
+    envio ? `Entrega: envío${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', $('#primera').checked ? 'Es mi primera compra: quiero el descuento de bienvenida.' : '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
+    '¿Me confirman el total y me pasan los datos bancarios?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
 function pintarCarro() {
   try { localStorage.setItem(CLAVE, JSON.stringify(carro)); } catch {}
@@ -102,14 +109,14 @@ function ver(id) {
   const otros = PRODUCTOS.filter(q => q !== p && disponible(q) && q.tipo === p.tipo && $(`[data-id="${q.id}"]`, grilla)).sort((a, b) => b.aromas.filter(x => p.aromas.includes(x)).length - a.aromas.filter(x => p.aromas.includes(x)).length).slice(0, 3);
   $('#fcont').innerHTML = `<figure class="${p.foto ? 'llena' : ''}" style="background:var(--${p.f || 'crema'})"><img src="${p.img}" width="${p.w}" height="${p.h}" alt="${p.alt}"></figure><div class="fdat"><h2 id="tf">${p.n}</h2><p class="fprecio">${p.precio ? plata(p.precio) : 'Precio a consultar'}</p><p>${p.d}</p>${p.aromas.length ? `<p><strong>Aroma:</strong> ${lista(p.aromas.map(a => AROMAS[a]))}</p>` : ''}
   <div class="comprar"><div class="cant"><button type="button" data-q="-1" aria-label="Quitar uno">−</button><span id="fq" aria-live="polite">1</span><button type="button" data-q="1" aria-label="Sumar uno">+</button></div><button type="button" class="boton" id="fadd">Agregar al carrito</button></div>
-  ${p.inc.length ? `<details open><summary>Qué incluye</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Cómo cuidar la vela</summary><p>Cortá el pabilo a unos 5 mm antes de cada encendido. La primera vez, esperá a que se derrita toda la superficie antes de apagarla.</p></details><details><summary>Entrega y retiro</summary><p>Enviamos a todo el país, con el costo aparte. También podés retirar en Duarte Quirós 609, Córdoba, coordinando antes.</p></details>
+  ${p.inc.length ? `<details open><summary>Qué incluye</summary><ul>${p.inc.map(x => `<li>${x}</li>`).join('')}</ul></details>` : ''}<details><summary>Cómo cuidar la vela</summary><p>Cortá el pabilo a unos 5 mm antes de cada encendido. La primera vez, esperá a que se derrita toda la superficie antes de apagarla.</p></details><details><summary>Entrega y pago</summary><p>Pagás por transferencia: te pasamos los datos bancarios por WhatsApp. Enviamos a todo el país, con el costo aparte. También podés retirar en Duarte Quirós 609, Córdoba, coordinando antes.</p></details>
   <h3>También te puede gustar</h3><div class="filas">${otros.map(fila).join('')}</div></div>`;
   let q = 1; $$('[data-q]', dficha).forEach(b => b.onclick = () => { q = Math.max(1, Math.min(99, q + +b.dataset.q)); $('#fq').textContent = q; });
   $('#fadd').onclick = () => agregar(id, q); abrirDlg(dficha); dficha.scrollTop = 0; $('#fcont').scrollTop = 0;
 }
 
 // Buscador
-const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Todos los aromas', '#aromas', 'aroma perfume verbena cereza sandia maderas orquideas']];
+const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Velas a pedido', '#apedido', 'pedido personalizada color columna ondas espiral trenzada corazones esfera arbol nube candelabro'], ['Tarjeta de regalo', '#tarjeta', 'gift card regalo monto'], ['Suscripción mensual', '#suscripcion', 'suscripcion mes club'], ['Dejar una reseña', '#resenas', 'opinion resena comentario'], ['Todos los aromas', '#aromas', 'aroma perfume verbena cereza sandia maderas orquideas']];
 const indice = PRODUCTOS.map(p => [p, llano([p.n, p.tipo === 'box' ? 'box regalo caja' : 'vela ' + (p.tipo === 'frasco' ? 'frasco vaso vidrio' : 'escultural'), p.d, ...p.inc, ...p.aromas.map(a => AROMAS[a])].join(' '))]);
 function buscar() {
   const t = llano(qb.value).trim().split(/\s+/).filter(Boolean).map(x => x.length > 4 ? x.replace(/s$/, '') : x);
@@ -168,6 +175,25 @@ document.addEventListener('click', e => {
   else if (d.abre === 'test') { resp = []; abrirDlg(dtest); paso(); }
   else if (d.abre === 'buscador') { qb.value = ''; buscar(); abrirDlg(dbus); qb.focus(); }
 });
+
+// Velas a pedido
+const color = () => $('[name=color]:checked').value;
+const pintarMod = () => $$('[data-mod]').forEach(i => i.src = dibujo(i.dataset.mod, color()));
+$$('[name=color]').forEach(r => r.onchange = pintarMod); pintarMod();
+$$('[data-pedir]').forEach(b => b.onclick = () => agregar(`ped:${b.dataset.pedir}:${color()}`));
+
+// Tarjeta de regalo y suscripción
+const monto = () => { const v = $('[name=monto]:checked').value; return v === 'otro' ? +$('#montoo').value : +v; };
+const pintarMonto = () => { $('#otrom').hidden = $('[name=monto]:checked').value !== 'otro'; $('#montov').textContent = monto() ? plata(monto()) : '$ …'; $('#errm').textContent = ''; };
+$$('[name=monto]').forEach(r => r.onchange = pintarMonto); $('#montoo').oninput = pintarMonto; pintarMonto();
+$('#addgift').onclick = () => { const id = 'gift:' + monto(); if (datosDe(id)) agregar(id); else { $('#errm').textContent = 'Poné un monto entero entre $ 5.000 y $ 500.000.'; $('#montoo').focus(); } };
+$('#addsus').onclick = () => agregar('sus:' + $('#sarom').value);
+
+// Reseñas: llegan por WhatsApp y se publican a mano en resenas.json
+$('#fres').onsubmit = e => {
+  e.preventDefault(); const n = $('#rnom').value.trim();
+  open(`https://wa.me/${TELEFONO}?text=${encodeURIComponent(`¡Hola Aromagicare! Les dejo mi opinión: ${$('[name=est]:checked').value} de 5 estrellas.\n\n${$('#rtexto').value.trim()}${n ? '\n\n' + n : ''}\n\nPueden publicarla en la web.`)}`, '_blank', 'noopener');
+};
 
 // Volver arriba
 const arriba = $('#arriba'); arriba.onclick = () => { scrollTo({ top: 0 }); $('.cab .logo').focus({ preventScroll: true }); };
