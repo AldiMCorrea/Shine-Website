@@ -1,3 +1,3 @@
-// Conexión con el panel de pedidos. Mientras esté vacío, la tienda anda como siempre (solo WhatsApp) y el panel se abre en modo de prueba.
+// Conexión con el panel de pedidos (proyecto Supabase propio de Aromagicare). Si se vacía, la tienda sigue por WhatsApp y el panel abre en modo de prueba.
 // Acá va solo la clave publicable (sb_publishable_…), nunca la secreta.
-const SB = '', SBKEY = '';
+const SB = 'https://szcnalocsqcxcklxedwg.supabase.co', SBKEY = 'sb_publishable_YoMabW8TXkGdVbi_C5uF_Q_xIijw2XK';

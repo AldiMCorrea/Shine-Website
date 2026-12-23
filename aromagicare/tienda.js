@@ -82,12 +82,12 @@ const nombre = p => (p.tipo === 'box' || p.tipo === 'otro' || /^(Frasco|Cuenco|C
 const descuento = () => $('#segunda').checked ? Math.round(carro.reduce((s, x) => s + (x.id.startsWith('gift:') ? 0 : (datosDe(x.id).precio || 0) * x.c), 0) * .15) : 0;
 function mensaje() {
   const sub = carro.reduce((s, x) => s + (datosDe(x.id).precio || 0) * x.c, 0), falta = carro.some(x => !datosDe(x.id).precio);
-  const envio = $('[name=entrega]:checked').value === 'envio', loc = $('#localidad').value.trim(), nota = $('#nota').value.trim();
+  const entrega = $('[name=entrega]:checked').value, loc = $('#localidad').value.trim(), nota = $('#nota').value.trim();
   return ['¡Hola Aromagicare! Quiero hacer este pedido:', '',
     ...carro.map(x => { const p = datosDe(x.id); return `• ${x.c} x ${nombre(p)}: ${p.precio ? plata(p.precio) + (x.c > 1 ? ' c/u' : '') : 'precio a consultar'}`; }), '',
     sub ? `Subtotal estimado: ${plata(sub)}${falta ? ' + lo que está a consultar' : ''}` : '',
     $('#segunda').checked ? 'Es mi segunda compra.' : '', descuento() ? `Descuento 15 %: − ${plata(descuento())}\nTotal estimado: ${plata(sub - descuento())}` : '',
-    envio ? `Entrega: envío${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
+    entrega === 'uber' ? `Entrega: Uber Moto${loc ? ' a ' + loc : ''} (el viaje lo pago yo)` : entrega !== 'retiro' ? `Entrega: ${entrega === 'andreani' ? 'Andreani' : 'encomienda desde Alta Córdoba'}${loc ? ' a ' + loc : ''}` : 'Entrega: retiro en Duarte Quirós 609', $('#regalo').checked ? 'Es para regalo.' : '', '', 'Pago: transferencia bancaria.', nota ? 'Nota: ' + nota : '', '',
     '¿Me confirman el total y me pasan los datos bancarios?'].filter((l, i, a) => l || a[i - 1]).join('\n');
 }
 function pintarCarro() {
@@ -107,7 +107,7 @@ $('#items').onclick = e => {
   ($(`#items [data-i="${i}"][data-d="${d}"]`) || $('.cerrar', dcar)).focus();
 };
 $('.abrecarro').onclick = () => { pintarCarro(); abrirDlg(dcar); };
-$$('[name=entrega]').forEach(r => r.onchange = () => $('#donde').hidden = $('[name=entrega]:checked').value !== 'envio');
+$$('[name=entrega]').forEach(r => r.onchange = () => { const v = $('[name=entrega]:checked').value; $('#donde').hidden = v === 'retiro'; $('#donde span').textContent = v === 'uber' ? 'Dirección en Córdoba' : 'Localidad y provincia'; });
 // Cada pedido lleva su número (AR-XXXXX). Con el panel conectado también se guarda ahí; si algo falla, igual sale por WhatsApp
 const api = (ruta, op = {}) => fetch(`${SB}/rest/v1/${ruta}`, { ...op, headers: { apikey: SBKEY, 'Content-Type': 'application/json' } });
 let ultimo = {};
@@ -117,7 +117,7 @@ $('#finalizar').onclick = e => {
   const falta = cliente.length < 2 ? ['#cnombre', 'Escribí tu nombre.'] : num.length < 8 || num.length > 15 ? ['#cwsp', 'Escribí tu WhatsApp con código de área.'] : null;
   if (falta) { e.preventDefault(); $('#cerror').textContent = falta[1]; $(falta[0]).focus(); return; }
   const entrega = $('[name=entrega]:checked').value;
-  const p = { cliente, whatsapp, entrega, localidad: entrega === 'envio' ? $('#localidad').value : '', regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
+  const p = { cliente, whatsapp, entrega, localidad: entrega === 'retiro' ? '' : $('#localidad').value, regalo: $('#regalo').checked, segunda: $('#segunda').checked, nota: $('#nota').value, items: carro.map(x => ({ id: x.id, cantidad: x.c, detalle: (datosDe(x.id).detalle || '').slice(0, 300) })) };
   const firma = JSON.stringify(p);
   if (ultimo.firma !== firma) { // el mismo pedido enviado dos veces conserva su número
     const AZ = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -161,7 +161,7 @@ function ver(id) {
 }
 
 // Buscador
-const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Tarjeta de regalo', '#tarjeta', 'gift card regalo monto'], ['Suscripción mensual', '#suscripcion', 'suscripcion mes club'], ['Dejar una reseña', '#resenas', 'opinion resena comentario'], ['Guía de aromas', '#aromas', 'aroma perfume ' + Object.values(MOD.aromas).map(a => a.n + ' ' + a.s).join(' ')]];
+const dbus = $('#buscador'), qb = $('#q'), AYUDA = [['Retiro en Duarte Quirós 609', '#retiro', 'retiro direccion mapa local donde envio entrega'], ['Envío por Uber Moto en Córdoba', '#envios', 'uber moto envio entrega cordoba domicilio delivery'], ['Envíos por Andreani y encomiendas', '#envios', 'andreani envio correo encomienda alta cordoba todo el pais interior'], ['Cómo cuidar tu vela', '#cuidado', 'cuidado pabilo durar limpiar frasco'], ['Armá tu box', '#armar', 'armar box eleccion regalo personalizado'], ['Tarjeta de regalo', '#tarjeta', 'gift card regalo monto'], ['Suscripción mensual', '#suscripcion', 'suscripcion mes club'], ['Dejar una reseña', '#resenas', 'opinion resena comentario'], ['Guía de aromas', '#aromas', 'aroma perfume ' + Object.values(MOD.aromas).map(a => a.n + ' ' + a.s).join(' ')]];
 const indice = PRODUCTOS.map(p => [p, llano([p.n, p.tipo === 'coleccion' ? 'coleccion conjunto vela a pedido' : p.tipo === 'box' ? 'box regalo caja' : 'vela ' + (p.tipo === 'frasco' ? 'frasco vaso vidrio' : 'escultural'), p.d, ...p.inc, ...p.aromas.map(a => AROMAS[a])].join(' '))]);
 function buscar() {
   const t = llano(qb.value).trim().split(/\s+/).filter(Boolean).map(x => x.length > 4 ? x.replace(/s$/, '') : x);
